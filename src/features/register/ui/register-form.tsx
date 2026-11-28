@@ -55,7 +55,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         <FieldError>{form.formState.errors.password?.message}</FieldError>
       </div>
       <label className="flex items-start gap-3 text-sm leading-5 text-stone-700">
-        <input className="mt-1" type="checkbox" {...form.register("consent")} />
+        <input className="mt-1 accent-ink" type="checkbox" {...form.register("consent")} />
         <span>
           Соглашаюсь на обработку персональных данных по{" "}
           <a className="font-medium text-stone-950 underline" href={legal.privacyUrl} target="_blank" rel="noreferrer">

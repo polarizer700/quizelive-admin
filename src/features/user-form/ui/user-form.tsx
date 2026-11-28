@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { roleLabel } from "@entities/session";
 import { ApiError } from "@shared/api";
@@ -16,6 +16,7 @@ export function UserForm({ onSubmit }: { onSubmit: (values: UserValues) => Promi
     mode: "onChange",
   });
   const password = form.watch("password");
+  const role = useWatch({ control: form.control, name: "role" });
 
   async function submit(values: UserValues) {
     setFormError("");
@@ -54,7 +55,7 @@ export function UserForm({ onSubmit }: { onSubmit: (values: UserValues) => Promi
       </div>
       <div>
         <Label htmlFor="user-role">Роль</Label>
-        <Select id="user-role" {...form.register("role")}>
+        <Select id="user-role" value={role} onChange={(value) => form.setValue("role", value as UserValues["role"], { shouldDirty: true })}>
           <option value="admin">{roleLabel.admin}</option>
           <option value="editor">{roleLabel.editor}</option>
           <option value="host">{roleLabel.host}</option>

@@ -195,7 +195,7 @@ function RoundCreateForm({
         onChange={(event) => setTitle(event.target.value)}
       />
       {mechanics.length > 1 ? (
-        <Select value={mechanic} onChange={(event) => setMechanic(event.target.value as RoundMechanic)}>
+        <Select value={mechanic} onChange={(value) => setMechanic(value as RoundMechanic)}>
           {mechanics.map((item) => (
             <option key={item} value={item}>
               {roundMechanicLabel[item]}
@@ -242,7 +242,7 @@ function RoundEditForm({
         onChange={(event) => setTitle(event.target.value)}
       />
       {mechanics.length > 1 ? (
-        <Select value={mechanic} onChange={(event) => setMechanic(event.target.value as RoundMechanic)}>
+        <Select value={mechanic} onChange={(value) => setMechanic(value as RoundMechanic)}>
           {mechanics.map((item) => (
             <option key={item} value={item}>
               {roundMechanicLabel[item]}

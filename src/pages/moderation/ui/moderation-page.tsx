@@ -234,8 +234,8 @@ export function ModerationPage() {
           <div className="w-44">
             <Select
               value={flagStatus}
-              onChange={(event) => {
-                setFlagStatus(event.target.value);
+              onChange={(value) => {
+                setFlagStatus(value);
                 setFlagsOffset(0);
               }}
               aria-label="Фильтр по статусу"

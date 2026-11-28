@@ -33,7 +33,7 @@ export function UserTable({
             <Select
               value={user.role}
               aria-label={`Роль ${user.email}`}
-              onChange={(event) => onRole(user.id, event.target.value as UserRole)}
+              onChange={(value) => onRole(user.id, value as UserRole)}
             >
               {roles.map((role) => (
                 <option key={role} value={role}>

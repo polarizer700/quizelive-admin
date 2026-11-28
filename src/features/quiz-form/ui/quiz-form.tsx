@@ -39,6 +39,7 @@ export function QuizForm({
     },
   });
   const gameType = useWatch({ control: form.control, name: "game_type" });
+  const status = useWatch({ control: form.control, name: "status" });
 
   async function submit(values: QuizValues) {
     setFormError("");
@@ -89,7 +90,7 @@ export function QuizForm({
                   : "border-stone-200 bg-white/50 hover:border-stone-400",
               )}
             >
-              <input type="radio" value={value} className="mt-1" {...form.register("game_type")} />
+              <input type="radio" value={value} className="mt-1 accent-ink" {...form.register("game_type")} />
               <span>
                 <span className="block font-bold text-ink">{gameTypeLabel[value]}</span>
                 <span className="block text-xs text-stone-500">{gameTypeHint[value]}</span>
@@ -118,7 +119,11 @@ export function QuizForm({
       {includeStatus ? (
         <div>
           <Label htmlFor="quiz-status">Статус</Label>
-          <Select id="quiz-status" {...form.register("status")}>
+          <Select
+            id="quiz-status"
+            value={status}
+            onChange={(value) => form.setValue("status", value as QuizValues["status"], { shouldDirty: true })}
+          >
             <option value="draft">{statusLabel.draft}</option>
             <option value="published">{statusLabel.published}</option>
           </Select>

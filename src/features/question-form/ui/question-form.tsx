@@ -106,6 +106,7 @@ export function QuestionForm({
   const answers = useWatch({ control: form.control, name: "text_answers" });
   const type = useWatch({ control: form.control, name: "type" });
   const optionValues = useWatch({ control: form.control, name: "options" });
+  const roundId = useWatch({ control: form.control, name: "round_id" });
 
   useEffect(() => {
     form.reset(defaults(question, fixedRoundId, defaultPoints, defaultType));
@@ -153,10 +154,10 @@ export function QuestionForm({
         <Label htmlFor="question-type">Тип</Label>
         <Select
           id="question-type"
-          {...form.register("type")}
-          onChange={(event) => {
-            const next = event.target.value as QuestionValues["type"];
-            form.setValue("type", next);
+          value={type}
+          onChange={(value) => {
+            const next = value as QuestionValues["type"];
+            form.setValue("type", next, { shouldDirty: true });
             if (next === "single") {
               let marked = false;
               options.fields.forEach((_, index) => {
@@ -228,7 +229,11 @@ export function QuestionForm({
       {fixedRoundId ? null : (
         <div>
           <Label htmlFor="question-round">Раунд</Label>
-          <Select id="question-round" {...form.register("round_id")}>
+          <Select
+            id="question-round"
+            value={roundId}
+            onChange={(value) => form.setValue("round_id", value, { shouldDirty: true })}
+          >
             <option value="" disabled>
               Выберите раунд
             </option>
@@ -297,8 +302,8 @@ export function QuestionForm({
           {options.fields.map((field, index) => (
             <div key={field.id} className="flex items-start gap-2">
               <input
-                className="mt-3"
                 type={type === "single" ? "radio" : "checkbox"}
+                className="mt-3 accent-ink"
                 name="correct-option"
                 checked={Boolean(optionValues?.[index]?.is_correct)}
                 onChange={(event) => setCorrect(index, event.target.checked)}
