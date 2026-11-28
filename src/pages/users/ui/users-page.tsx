@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Shield, UserRound, Users } from "lucide-react";
+import { Shield, UserPlus, UserRound, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { useSessionStore } from "@entities/session";
@@ -7,7 +7,7 @@ import { createUser, deleteUser, listUsers, updateUser, userKeys, type User, typ
 import { UserForm, type UserValues } from "@features/user-form";
 import { UserTable } from "@widgets/user-table";
 import { errorMessage } from "@shared/api";
-import { Button, Notice, PageHeader, Panel, StatCard, StatusDonut, TrendArea } from "@shared/ui";
+import { Button, Modal, Notice, PageHeader, Panel, StatCard, StatusDonut, TrendArea } from "@shared/ui";
 
 const limit = 20;
 
@@ -31,6 +31,7 @@ function buildRoleTrend(items: User[]) {
 export function UsersPage() {
   const currentUserId = useSessionStore((state) => state.user?.id ?? "");
   const [offset, setOffset] = useState(0);
+  const [createOpen, setCreateOpen] = useState(false);
   const [actionError, setActionError] = useState("");
   const queryClient = useQueryClient();
   const query = { limit, offset };
@@ -86,6 +87,12 @@ export function UsersPage() {
         eyebrow="Доступ"
         title="Пользователи"
         description="Команда студии: кто готовит викторины и кто управляет доступом."
+        action={
+          <Button onClick={() => setCreateOpen(true)}>
+            <UserPlus size={16} />
+            Новый пользователь
+          </Button>
+        }
       />
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -146,14 +153,6 @@ export function UsersPage() {
       {actionError ? <Notice>{actionError}</Notice> : null}
       {users.isError ? <Notice>{errorMessage(users.error, "Не удалось загрузить пользователей")}</Notice> : null}
 
-      <Panel title="Новый пользователь" delay={240}>
-        <UserForm
-          onSubmit={async (values) => {
-            await create.mutateAsync(values);
-          }}
-        />
-      </Panel>
-
       <Panel title="Команда" delay={280}>
         {users.isLoading ? <p className="text-sm text-stone-500">Загрузка…</p> : null}
         {users.data ? (
@@ -182,6 +181,15 @@ export function UsersPage() {
           </div>
         ) : null}
       </Panel>
+
+      <Modal open={createOpen} title="Новый пользователь" onClose={() => setCreateOpen(false)}>
+        <UserForm
+          onSubmit={async (values) => {
+            await create.mutateAsync(values);
+            setCreateOpen(false);
+          }}
+        />
+      </Modal>
     </div>
   );
 }

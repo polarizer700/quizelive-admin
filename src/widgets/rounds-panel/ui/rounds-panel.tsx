@@ -64,11 +64,11 @@ export function RoundsPanel({
         const isCollapsed = collapsed[round.id] ?? false;
 
         return (
-          <section key={round.id} className="rounded-2xl border-[3px] border-ink bg-white/70">
+          <section key={round.id} className="rounded-xl border border-stone-200 bg-white">
             <header className="flex flex-wrap items-center gap-2 px-3 py-2">
               <button
                 type="button"
-                className="rounded-lg p-1 text-stone-500 transition hover:bg-white/80"
+                className="rounded-lg p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
                 aria-label={isCollapsed ? "Развернуть раунд" : "Свернуть раунд"}
                 onClick={() => setCollapsed((current) => ({ ...current, [round.id]: !isCollapsed }))}
               >
@@ -76,12 +76,12 @@ export function RoundsPanel({
               </button>
               <button
                 type="button"
-                className="min-w-0 text-left font-bold uppercase tracking-tight text-ink"
+                className="min-w-0 text-left text-sm font-semibold text-ink"
                 onClick={() => setCollapsed((current) => ({ ...current, [round.id]: !isCollapsed }))}
               >
                 {index + 1}. {round.title}
               </button>
-              <span className="shrink-0 rounded-lg border-2 border-ink bg-paper px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase">
+              <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600">
                 {roundMechanicLabel[round.mechanic as RoundMechanic] ?? round.mechanic}
               </span>
               <span className="shrink-0 text-xs text-stone-500">
@@ -133,7 +133,7 @@ export function RoundsPanel({
             ) : null}
 
             {!isCollapsed ? (
-              <div className="flex flex-col gap-2 border-t-2 border-dashed border-stone-200 px-3 py-3">
+              <div className="flex flex-col gap-2 border-t border-stone-100 px-3 py-3">
                 <QuestionList
                   questions={roundQuestions}
                   selectedId={selectedId}
@@ -178,7 +178,7 @@ function RoundCreateForm({
 
   return (
     <form
-      className="flex flex-wrap items-center gap-2 rounded-2xl border-[3px] border-dashed border-stone-300 px-3 py-2"
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-stone-300 px-3 py-2"
       onSubmit={(event) => {
         event.preventDefault();
         const value = title.trim();
@@ -227,7 +227,7 @@ function RoundEditForm({
 
   return (
     <form
-      className="flex flex-wrap items-center gap-2 border-t-2 border-dashed border-stone-200 px-3 py-2"
+      className="flex flex-wrap items-center gap-2 border-t border-stone-100 px-3 py-2"
       onSubmit={(event) => {
         event.preventDefault();
         const value = title.trim();

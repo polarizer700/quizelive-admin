@@ -33,18 +33,18 @@ export function QuizTable({
         return (
           <motion.article
             key={quiz.id}
-            className="flex flex-col gap-4 rounded-2xl border-[3px] border-ink bg-white p-4 shadow-[5px_5px_0_#111] transition hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_#111] md:flex-row md:items-center md:justify-between"
+            className="flex flex-col gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-stone-300 hover:shadow-md md:flex-row md:items-center md:justify-between"
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="truncate font-bold text-ink">{quiz.title}</h3>
+                <h3 className="truncate font-semibold text-ink">{quiz.title}</h3>
                 <Badge tone={quiz.status}>{statusLabel[quiz.status]}</Badge>
                 <Badge tone="editor">{gameTypeLabel[quiz.game_type]}</Badge>
               </div>
-              <p className="mt-1 font-mono text-xs text-stone-500">Обновлена {formatDateTime(quiz.updated_at)}</p>
+              <p className="mt-1 text-xs text-stone-500">Обновлена {formatDateTime(quiz.updated_at)}</p>
               {quiz.description ? (
                 <p className="mt-2 line-clamp-2 text-sm leading-5 text-stone-600">{quiz.description}</p>
               ) : null}
@@ -53,7 +53,7 @@ export function QuizTable({
               <Link
                 to="/quizzes/$quizId"
                 params={{ quizId: quiz.id }}
-                className="inline-flex items-center gap-1.5 rounded-xl border-[3px] border-ink bg-ink px-3.5 py-2 text-sm font-bold text-paper shadow-[3px_3px_0_rgba(17,17,17,0.35)] transition hover:bg-cobalt"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-stone-700"
               >
                 Открыть
                 <ArrowUpRight size={14} />

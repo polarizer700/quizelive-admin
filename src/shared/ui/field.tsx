@@ -13,11 +13,11 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@shared/lib/cn";
 
 const control =
-  "w-full rounded-xl border-[3px] border-ink bg-white px-3 py-2 text-sm text-ink outline-none placeholder:text-stone-400 transition focus:bg-acid/30 focus:shadow-[4px_4px_0_#111]";
+  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-ink shadow-sm outline-none transition placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20";
 
 export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
-    <label className="mb-1 block font-mono text-xs font-bold uppercase tracking-[0.14em] text-stone-600" htmlFor={htmlFor}>
+    <label className="mb-1.5 block text-sm font-medium text-stone-700" htmlFor={htmlFor}>
       {children}
     </label>
   );
@@ -116,7 +116,7 @@ export function Select({
         className={cn(
           control,
           "flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60",
-          open && "bg-acid/30 shadow-[4px_4px_0_#111]",
+          open && "border-orange-500 ring-2 ring-orange-500/20",
         )}
         onClick={() => {
           setOpen((current) => !current);
@@ -144,7 +144,7 @@ export function Select({
         <ChevronDown size={16} className={cn("shrink-0 transition", open && "rotate-180")} />
       </button>
       {open ? (
-        <div role="listbox" className="absolute z-40 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border-[3px] border-ink bg-white shadow-[4px_4px_0_#111]">
+        <div role="listbox" className="absolute z-40 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-stone-200 bg-white py-1 shadow-lg">
           {options.map((option, index) => (
             <button
               key={option.value || `empty-${index}`}
@@ -153,9 +153,10 @@ export function Select({
               aria-selected={option.value === value}
               disabled={option.disabled}
               className={cn(
-                "flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold text-ink transition",
-                option.disabled ? "cursor-not-allowed text-stone-400" : "hover:bg-acid",
-                index === highlight && !option.disabled && "bg-acid",
+                "flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-stone-700 transition",
+                option.disabled ? "cursor-not-allowed text-stone-400" : "hover:bg-stone-100",
+                index === highlight && !option.disabled && "bg-stone-100",
+                option.value === value && "font-medium",
               )}
               onMouseEnter={() => setHighlight(index)}
               onClick={() => pick(option)}
@@ -172,5 +173,5 @@ export function Select({
 
 export function FieldError({ children }: { children?: string }) {
   if (!children) return null;
-  return <p className="mt-1 font-mono text-xs font-bold text-pink">{children}</p>;
+  return <p className="mt-1 text-xs text-red-600">{children}</p>;
 }

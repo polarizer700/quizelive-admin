@@ -56,9 +56,9 @@ export function ImageDropzone({
       <div
         {...getRootProps({
           className: cn(
-            "rounded-2xl border-2 border-dashed border-stone-300/80 bg-white/40 transition",
-            busy ? "opacity-60" : "hover:border-orange-400/70 hover:bg-white/60",
-            isDragActive && "border-orange-500 bg-orange-50/60",
+            "rounded-xl border border-dashed border-stone-300 bg-white transition",
+            busy ? "opacity-60" : "hover:border-orange-400 hover:bg-orange-50/40",
+            isDragActive && "border-orange-500 bg-orange-50",
             previewUrl ? "p-3" : "cursor-pointer px-4 py-6",
           ),
         })}

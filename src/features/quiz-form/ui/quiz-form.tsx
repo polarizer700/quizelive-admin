@@ -84,15 +84,15 @@ export function QuizForm({
             <label
               key={value}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-2xl border-[3px] px-3 py-2 transition",
+                "flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition",
                 gameType === value
-                  ? "border-ink bg-white shadow-[3px_3px_0_#111]"
-                  : "border-stone-200 bg-white/50 hover:border-stone-400",
+                  ? "border-orange-600 bg-orange-50/60 ring-1 ring-orange-600/20"
+                  : "border-stone-200 bg-white hover:border-stone-300",
               )}
             >
-              <input type="radio" value={value} className="mt-1 accent-ink" {...form.register("game_type")} />
+              <input type="radio" value={value} className="mt-1 accent-orange-600" {...form.register("game_type")} />
               <span>
-                <span className="block font-bold text-ink">{gameTypeLabel[value]}</span>
+                <span className="block text-sm font-medium text-ink">{gameTypeLabel[value]}</span>
                 <span className="block text-xs text-stone-500">{gameTypeHint[value]}</span>
               </span>
             </label>

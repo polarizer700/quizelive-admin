@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { FileText, Plus, Radio, Sparkles } from "lucide-react";
 import { useMemo } from "react";
 
 import { canEditQuizzes, useSessionStore } from "@entities/session";
 import { listQuizzes, quizKeys, type Quiz } from "@entities/quiz";
+import { useQuizWizardStore } from "@features/quiz-wizard";
 import { Panel, StatCard, StatusDonut, TrendArea } from "@shared/ui";
 
 function greeting() {
@@ -59,13 +59,14 @@ export function DashboardPage() {
   }, [items]);
 
   const name = user?.email?.split("@")[0] ?? "студия";
+  const openWizard = useQuizWizardStore((state) => state.setOpen);
 
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="font-mono text-xs font-bold uppercase tracking-[0.22em] text-cobalt">Студия</p>
-          <h1 className="mt-1 text-3xl font-black uppercase leading-none tracking-tight text-ink md:text-4xl">
+          <p className="text-xs font-medium uppercase tracking-wider text-orange-600">Студия</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
             {greeting()}, {name}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600">
@@ -73,13 +74,14 @@ export function DashboardPage() {
           </p>
         </div>
         {canEdit ? (
-          <Link
-            to="/quizzes/new"
-            className="inline-flex items-center gap-2 rounded-xl border-[3px] border-ink bg-acid px-4 py-2.5 text-sm font-bold text-ink shadow-[4px_4px_0_#111] transition hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#111]"
+          <button
+            type="button"
+            onClick={() => openWizard(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-orange-700"
           >
             <Plus size={16} />
             Новая игра
-          </Link>
+          </button>
         ) : null}
       </div>
 
@@ -119,18 +121,18 @@ export function DashboardPage() {
         <Panel title="Статусы" delay={220}>
           <StatusDonut
             slices={[
-              { name: "В эфире", value: stats.published, color: "#2b4bff" },
-              { name: "Черновики", value: stats.drafts, color: "#ff5da2" },
+              { name: "В эфире", value: stats.published, color: "#4f46e5" },
+              { name: "Черновики", value: stats.drafts, color: "#f59e0b" },
             ]}
             centerValue={items.length}
             centerLabel="на странице"
           />
-          <div className="mt-2 flex flex-wrap gap-3 font-mono text-xs font-bold uppercase text-stone-500">
+          <div className="mt-2 flex flex-wrap gap-3 text-xs font-medium text-stone-500">
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full border border-ink bg-cobalt" /> В эфире
+              <span className="size-2 rounded-full bg-orange-600" /> В эфире
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2 rounded-full border border-ink bg-pink" /> Черновики
+              <span className="size-2 rounded-full bg-amber-400" /> Черновики
             </span>
           </div>
         </Panel>

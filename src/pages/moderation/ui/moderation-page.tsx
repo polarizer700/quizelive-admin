@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookX, CheckCheck, RotateCcw, ScanSearch, ShieldAlert, Trash2 } from "lucide-react";
+import { BookX, CheckCheck, Plus, RotateCcw, ScanSearch, ShieldAlert, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -15,7 +15,8 @@ import {
   type ModerationFlagStatus,
 } from "@entities/moderation";
 import { errorMessage } from "@shared/api";
-import { Badge, Button, Input, Label, Notice, PageHeader, Panel, Select, StatCard } from "@shared/ui";
+import { formatDateTime } from "@shared/lib/format";
+import { Badge, Button, Input, Label, Modal, Notice, PageHeader, Panel, Select } from "@shared/ui";
 
 const limit = 20;
 
@@ -36,10 +37,12 @@ export function ModerationPage() {
   const queryClient = useQueryClient();
 
   const [wordInput, setWordInput] = useState("");
+  const [wordOpen, setWordOpen] = useState(false);
   const [wordSearch, setWordSearch] = useState("");
   const [wordsOffset, setWordsOffset] = useState(0);
   const [flagsOffset, setFlagsOffset] = useState(0);
   const [flagStatus, setFlagStatus] = useState("open");
+  const [tab, setTab] = useState<"words" | "flags">("words");
   const [actionError, setActionError] = useState("");
   const [scanInfo, setScanInfo] = useState("");
 
@@ -55,6 +58,12 @@ export function ModerationPage() {
     queryFn: () => listModerationFlags(flagsQuery),
   });
 
+  // Есть ли совпадения вообще — решает, показывать ли вкладку «Совпадения».
+  const flagsAny = useQuery({
+    queryKey: moderationKeys.flags({ limit: 1, offset: 0, status: "" }),
+    queryFn: () => listModerationFlags({ limit: 1, offset: 0, status: "" }),
+  });
+
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: moderationKeys.all });
   };
@@ -63,6 +72,7 @@ export function ModerationPage() {
     mutationFn: (word: string) => createStopWord(word),
     onSuccess: async () => {
       setWordInput("");
+      setWordOpen(false);
       setActionError("");
       await refresh();
     },
@@ -104,7 +114,9 @@ export function ModerationPage() {
   });
 
   const wordsTotal = words.data?.total ?? 0;
-  const flagsTotal = flags.data?.total ?? 0;
+  const flagsTotal = flagsAny.data?.total ?? 0;
+  const flagsPageTotal = flags.data?.total ?? 0;
+  const hasFlags = flagsTotal > 0;
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -120,52 +132,60 @@ export function ModerationPage() {
         }
       />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <StatCard
-          label="Слов в словаре"
-          value={wordsTotal}
-          hint="стоп-слова и фразы"
-          icon={<BookX size={18} />}
-          delay={40}
-        />
-        <StatCard
-          label="Совпадений"
-          value={flagsTotal}
-          hint={flagStatus ? moderationStatusLabel[flagStatus as ModerationFlagStatus]?.toLowerCase() : "всего"}
-          icon={<ShieldAlert size={18} />}
-          delay={100}
-        />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm text-stone-600 shadow-sm">
+          <BookX size={14} className="text-stone-400" />
+          Слов в словаре
+          <span className="font-semibold text-ink">{wordsTotal}</span>
+        </span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm text-stone-600 shadow-sm">
+          <ShieldAlert size={14} className="text-stone-400" />
+          Совпадений
+          <span className="font-semibold text-ink">{flagsTotal}</span>
+        </span>
       </div>
 
+      {hasFlags ? (
+        <nav className="flex w-fit gap-1 rounded-lg bg-stone-100 p-1">
+          <button
+            type="button"
+            onClick={() => setTab("words")}
+            className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+              tab === "words" ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            Словарь
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("flags")}
+            className={`inline-flex items-center gap-2 rounded-md px-4 py-1.5 text-sm font-medium transition ${
+              tab === "flags" ? "bg-white text-stone-900 shadow-sm" : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            Совпадения
+            <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-xs font-medium text-orange-700">
+              {flagsTotal}
+            </span>
+          </button>
+        </nav>
+      ) : null}
+
       {actionError ? <Notice>{actionError}</Notice> : null}
-      {scanInfo ? <Notice>{scanInfo}</Notice> : null}
+      {scanInfo ? <Notice tone="info">{scanInfo}</Notice> : null}
 
-      <Panel title="Словарь стоп-слов" delay={140}>
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const word = wordInput.trim();
-            if (word.length >= 2) addWord.mutate(word);
-          }}
-        >
-          <div className="min-w-56 flex-1">
-            <Label htmlFor="stop-word">Новое слово или фраза</Label>
-            <Input
-              id="stop-word"
-              value={wordInput}
-              onChange={(event) => setWordInput(event.target.value)}
-              placeholder="например: наркотики"
-              minLength={2}
-              maxLength={100}
-            />
-          </div>
-          <Button type="submit" disabled={addWord.isPending || wordInput.trim().length < 2}>
-            Добавить
+      {!hasFlags || tab === "words" ? (
+      <Panel
+        title="Словарь стоп-слов"
+        delay={140}
+        action={
+          <Button onClick={() => setWordOpen(true)}>
+            <Plus size={16} />
+            Добавить слово
           </Button>
-        </form>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        }
+      >
+        <div className="flex flex-wrap items-center gap-3">
           <Input
             className="max-w-64"
             value={wordSearch}
@@ -182,29 +202,40 @@ export function ModerationPage() {
         {words.isError ? <div className="mt-4"><Notice>{errorMessage(words.error, "Не удалось загрузить словарь")}</Notice></div> : null}
 
         {words.data && words.data.items.length > 0 ? (
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {words.data.items.map((word) => (
-              <li
-                key={word.id}
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-ink bg-paper px-3 py-1.5 font-mono text-sm font-bold text-ink"
-              >
-                {word.word}
-                <button
-                  type="button"
-                  aria-label={`Удалить «${word.word}»`}
-                  title={`Удалить «${word.word}»`}
-                  className="text-stone-400 transition hover:text-pink"
-                  onClick={() => {
-                    if (window.confirm(`Удалить слово «${word.word}»? Связанные флаги тоже удалятся.`)) {
-                      removeWord.mutate(word.id);
-                    }
-                  }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-stone-200 text-left text-xs font-medium uppercase tracking-wide text-stone-500">
+                  <th className="py-2 pr-3">Слово</th>
+                  <th className="py-2 pr-3">Добавлено</th>
+                  <th className="py-2 text-right"><span className="sr-only">Действия</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {words.data.items.map((word) => (
+                  <tr key={word.id} className="border-b border-stone-100 last:border-b-0">
+                    <td className="py-2.5 pr-3 font-medium text-ink">{word.word}</td>
+                    <td className="py-2.5 pr-3 text-stone-500">{formatDateTime(word.created_at)}</td>
+                    <td className="py-2.5 text-right">
+                      <button
+                        type="button"
+                        aria-label={`Удалить «${word.word}»`}
+                        title={`Удалить «${word.word}»`}
+                        className="rounded-lg p-1.5 text-stone-400 transition hover:bg-red-50 hover:text-red-600"
+                        onClick={() => {
+                          if (window.confirm(`Удалить слово «${word.word}»? Связанные флаги тоже удалятся.`)) {
+                            removeWord.mutate(word.id);
+                          }
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : null}
         {words.data && words.data.items.length === 0 ? (
           <p className="mt-4 text-sm text-stone-500">Словарь пуст — добавьте первое стоп-слово.</p>
@@ -226,7 +257,9 @@ export function ModerationPage() {
           </div>
         ) : null}
       </Panel>
+      ) : null}
 
+      {hasFlags && tab === "flags" ? (
       <Panel
         title="Найденные совпадения"
         delay={180}
@@ -260,7 +293,7 @@ export function ModerationPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] border-collapse text-sm">
               <thead>
-                <tr className="border-b-2 border-ink text-left font-mono text-xs font-bold uppercase tracking-wide text-stone-500">
+                <tr className="border-b border-stone-200 text-left text-xs font-medium uppercase tracking-wide text-stone-500">
                   <th className="py-2 pr-3">Слово</th>
                   <th className="py-2 pr-3">Где нашлось</th>
                   <th className="py-2 pr-3">Игра</th>
@@ -272,7 +305,7 @@ export function ModerationPage() {
               <tbody>
                 {flags.data.items.map((flag) => (
                   <tr key={flag.id} className="border-b border-stone-200 align-top">
-                    <td className="py-2.5 pr-3 font-mono font-bold text-ink">{flag.stop_word}</td>
+                    <td className="py-2.5 pr-3 font-medium text-ink">{flag.stop_word}</td>
                     <td className="py-2.5 pr-3 text-stone-600">{moderationFieldLabel[flag.field]}</td>
                     <td className="py-2.5 pr-3 text-stone-600">{flag.quiz_title}</td>
                     <td className="max-w-56 py-2.5 pr-3 text-stone-600">
@@ -324,22 +357,56 @@ export function ModerationPage() {
           </div>
         ) : null}
 
-        {flagsTotal > limit ? (
+        {flagsPageTotal > limit ? (
           <div className="mt-4 flex items-center justify-between text-sm text-stone-600">
             <span>
-              {flagsOffset + 1}–{Math.min(flagsOffset + limit, flagsTotal)} из {flagsTotal}
+              {flagsOffset + 1}–{Math.min(flagsOffset + limit, flagsPageTotal)} из {flagsPageTotal}
             </span>
             <div className="flex gap-2">
               <Button tone="ghost" disabled={flagsOffset === 0} onClick={() => setFlagsOffset((value) => Math.max(0, value - limit))}>
                 Назад
               </Button>
-              <Button tone="ghost" disabled={flagsOffset + limit >= flagsTotal} onClick={() => setFlagsOffset((value) => value + limit)}>
+              <Button tone="ghost" disabled={flagsOffset + limit >= flagsPageTotal} onClick={() => setFlagsOffset((value) => value + limit)}>
                 Дальше
               </Button>
             </div>
           </div>
         ) : null}
       </Panel>
+      ) : null}
+
+      <Modal
+        open={wordOpen}
+        title="Новое стоп-слово"
+        description="Сканер проверяет названия и описания игр, тексты вопросов, категории и ответы."
+        onClose={() => setWordOpen(false)}
+      >
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const word = wordInput.trim();
+            if (word.length >= 2) addWord.mutate(word);
+          }}
+        >
+          <div>
+            <Label htmlFor="stop-word">Слово или фраза</Label>
+            <Input
+              id="stop-word"
+              value={wordInput}
+              onChange={(event) => setWordInput(event.target.value)}
+              placeholder="например: наркотики"
+              minLength={2}
+              maxLength={100}
+            />
+          </div>
+          <div>
+            <Button type="submit" disabled={addWord.isPending || wordInput.trim().length < 2}>
+              {addWord.isPending ? "Добавляем…" : "Добавить"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -48,16 +48,16 @@ export function QuizEditorPage() {
 function ForbiddenScreen() {
   return (
     <div className="grid min-h-[70vh] place-items-center px-2">
-      <div className="flex w-full max-w-xl flex-col items-center gap-4 rounded-3xl border-[3px] border-ink bg-white p-8 text-center shadow-[8px_8px_0_#111] md:p-12">
-        <p className="font-mono text-xs font-bold uppercase tracking-[0.22em] text-pink">Ошибка доступа</p>
-        <p className="text-7xl font-black uppercase leading-none tracking-tight text-ink md:text-8xl">403</p>
-        <h1 className="text-2xl font-black uppercase tracking-tight text-ink">Нет доступа</h1>
+      <div className="flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm md:p-12">
+        <p className="text-xs font-medium uppercase tracking-wider text-red-600">Ошибка доступа</p>
+        <p className="text-7xl font-bold leading-none tracking-tight text-stone-200 md:text-8xl">403</p>
+        <h1 className="text-xl font-semibold tracking-tight text-ink">Нет доступа</h1>
         <p className="max-w-md text-sm text-stone-500">
           Редактировать можно только свои игры. Чужую опубликованную игру можно открыть на витрине и взять ссылку.
         </p>
         <Link
           to="/quizzes"
-          className="mt-2 inline-flex items-center gap-2 rounded-xl border-[3px] border-ink bg-acid px-4 py-2.5 text-sm font-bold text-ink shadow-[4px_4px_0_#111] transition hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#111]"
+          className="mt-2 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-orange-700"
         >
           ← К витрине
         </Link>
@@ -261,11 +261,11 @@ function QuizEditor({ quizId }: { quizId: string }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       >
-        <Link to="/quizzes" className="font-mono text-xs font-bold uppercase text-stone-500 transition hover:text-ink">
+        <Link to="/quizzes" className="text-xs font-medium text-stone-500 transition hover:text-ink">
           ← К играм
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-black uppercase tracking-tight text-ink md:text-4xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
             {quiz.data?.title ?? "Игра"}
           </h1>
           {quiz.data ? <Badge tone={quiz.data.status}>{statusLabel[quiz.data.status]}</Badge> : null}
@@ -344,11 +344,11 @@ function QuizEditor({ quizId }: { quizId: string }) {
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start">
               <img
                 alt="QR для открытия экрана на телевизоре"
-                className="h-40 w-40 rounded-2xl border border-white/70 bg-white/80 p-2 backdrop-blur"
+                className="h-40 w-40 rounded-xl border border-stone-200 bg-white p-2"
                 src={screenQR}
               />
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-700">Для телевизора</p>
+                <p className="text-xs font-medium uppercase tracking-wider text-orange-600">Для телевизора</p>
                 <p className="mt-1 break-all text-sm text-stone-600">{screenURL}</p>
               </div>
             </div>

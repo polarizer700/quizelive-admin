@@ -1,7 +1,8 @@
-export function Notice({ children }: { children: string }) {
-  return (
-    <p className="rounded-xl border-[3px] border-ink bg-pink/90 px-4 py-2.5 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_#111]">
-      {children}
-    </p>
-  );
+const tones = {
+  error: "border-red-200 bg-red-50 text-red-700",
+  info: "border-orange-200 bg-orange-50 text-orange-800",
+} as const;
+
+export function Notice({ tone = "error", children }: { tone?: keyof typeof tones; children: string }) {
+  return <p className={`rounded-lg border px-4 py-2.5 text-sm ${tones[tone]}`}>{children}</p>;
 }

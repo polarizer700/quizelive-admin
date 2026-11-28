@@ -35,12 +35,12 @@ export function TrendArea({
         <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
           <defs>
             <linearGradient id="trendPrimary" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2b4bff" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="#2b4bff" stopOpacity={0} />
+              <stop offset="0%" stopColor="#4f46e5" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="#4f46e5" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="trendSecondary" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ff5da2" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="#ff5da2" stopOpacity={0} />
+              <stop offset="0%" stopColor="#f59e0b" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="#f59e0b" stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid stroke="rgba(28,25,23,0.06)" vertical={false} />
@@ -59,9 +59,9 @@ export function TrendArea({
           />
           <Tooltip
             contentStyle={{
-              borderRadius: 12,
-              border: "1px solid rgba(255,255,255,0.7)",
-              background: "rgba(255,255,255,0.92)",
+              borderRadius: 8,
+              border: "1px solid #e4e4e7",
+              background: "#ffffff",
               fontSize: 12,
             }}
           />
@@ -69,7 +69,7 @@ export function TrendArea({
             type="monotone"
             dataKey="value"
             name={primaryLabel}
-            stroke="#2b4bff"
+            stroke="#4f46e5"
             strokeWidth={2.5}
             fill="url(#trendPrimary)"
             isAnimationActive
@@ -80,7 +80,7 @@ export function TrendArea({
               type="monotone"
               dataKey="secondary"
               name={secondaryLabel}
-              stroke="#ff5da2"
+              stroke="#f59e0b"
               strokeWidth={2}
               fill="url(#trendSecondary)"
               isAnimationActive

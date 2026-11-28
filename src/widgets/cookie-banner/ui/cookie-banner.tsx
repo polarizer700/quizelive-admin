@@ -29,7 +29,7 @@ export function CookieBanner() {
         .
       </p>
       <button
-        className="rounded-xl bg-orange-500 px-3 py-2 font-medium text-stone-950"
+        className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-orange-500"
         type="button"
         onClick={() => {
           try {

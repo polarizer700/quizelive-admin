@@ -2,61 +2,45 @@
 
 @theme {
   --font-sans: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, "SFMono-Regular", monospace;
+  --font-mono: ui-monospace, "SFMono-Regular", monospace;
 
-  /* Neo-Brutalism palette */
-  --color-paper: #fdfcf7;
-  --color-ink: #111111;
-  --color-acid: #e8ff47;
-  --color-pink: #ff5da2;
-  --color-cobalt: #2b4bff;
-  --color-mint: #4fe3b0;
+  /* Базовые: бумага — белая поверхность, ink — основной текст */
+  --color-paper: #ffffff;
+  --color-ink: #18181b;
 
-  /* Переопределяем stone — тёплая нейтраль на базе бумаги и чернил */
-  --color-stone-50: #faf8ee;
-  --color-stone-100: #f3f0e4;
-  --color-stone-200: #e9e5d8;
-  --color-stone-300: #d8d4c8;
-  --color-stone-400: #9a978c;
-  --color-stone-500: #6f6c62;
-  --color-stone-600: #55534b;
-  --color-stone-700: #3d3c36;
-  --color-stone-800: #2a2925;
-  --color-stone-900: #1a1917;
-  --color-stone-950: #111111;
+  /* Нейтральная шкала интерфейса (холодный серый) */
+  --color-stone-50: #fafafa;
+  --color-stone-100: #f4f4f5;
+  --color-stone-200: #e4e4e7;
+  --color-stone-300: #d4d4d8;
+  --color-stone-400: #a1a1aa;
+  --color-stone-500: #71717a;
+  --color-stone-600: #52525b;
+  --color-stone-700: #3f3f46;
+  --color-stone-800: #27272a;
+  --color-stone-900: #18181b;
+  --color-stone-950: #09090b;
 
-  /* Акцент: orange → cobalt */
-  --color-orange-50: #eef1ff;
-  --color-orange-100: #dfe6ff;
-  --color-orange-200: #c0cfff;
-  --color-orange-300: #94aaff;
-  --color-orange-400: #5470ff;
-  --color-orange-500: #3b5bff;
-  --color-orange-600: #2b4bff;
-  --color-orange-700: #1f39cc;
-  --color-orange-800: #182ba0;
-  --color-orange-900: #101c6e;
-
-  /* emerald → mint */
-  --color-emerald-100: #d2f5e6;
-  --color-emerald-200: #b0ecd6;
-  --color-emerald-600: #12a171;
-  --color-emerald-800: #0c5c40;
-
-  /* sky → pink */
-  --color-sky-100: #ffd9ea;
-  --color-sky-500: #ff5da2;
-  --color-sky-900: #8f1d51;
+  /* Основной акцент — индиго (шкала переиспользует слот orange) */
+  --color-orange-50: #eef2ff;
+  --color-orange-100: #e0e7ff;
+  --color-orange-200: #c7d2fe;
+  --color-orange-300: #a5b4fc;
+  --color-orange-400: #818cf8;
+  --color-orange-500: #6366f1;
+  --color-orange-600: #4f46e5;
+  --color-orange-700: #4338ca;
+  --color-orange-800: #3730a3;
+  --color-orange-900: #312e81;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--color-paper);
-  background-image: radial-gradient(rgba(17, 17, 17, 0.08) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-color: var(--color-stone-100);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
@@ -71,22 +55,22 @@ summary {
   cursor: pointer;
 }
 
-/* Brutal cards: белая панель, жирная рамка, жёсткая тень */
+/* Карточки и панели: белая поверхность, тонкая рамка, мягкая тень */
 .glass-card,
 .glass-panel,
 .dash-card {
-  background: #ffffff;
-  border: 3px solid var(--color-ink);
-  box-shadow: 7px 7px 0 var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-stone-200);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
+    box-shadow 180ms ease,
+    border-color 180ms ease;
 }
 
 .glass-card:hover,
 .dash-card:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 9px 9px 0 var(--color-ink);
+  border-color: var(--color-stone-300);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.08);
 }
 
 .glass-enter {
@@ -104,15 +88,15 @@ summary {
   }
 }
 
-/* Навигация в сайдбаре: рамка и цвета задаются утилитами (border-transparent /
-   border-ink, hover:border-ink), здесь — только плавность перехода. */
+/* Навигация в сайдбаре: рамка и цвета задаются утилитами,
+   здесь — только плавность перехода. */
 .nav-link {
   transition:
     background-color 160ms ease,
-    border-color 160ms ease;
+    color 160ms ease;
 }
 
-/* Тонкие скроллбары под бумагу */
+/* Тонкие скроллбары */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-stone-300) transparent;
@@ -149,7 +133,6 @@ summary {
   }
   .glass-card:hover,
   .dash-card:hover {
-    transform: none;
-    box-shadow: 7px 7px 0 var(--color-ink);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
   }
 }

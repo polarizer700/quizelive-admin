@@ -303,7 +303,7 @@ export function QuestionForm({
             <div key={field.id} className="flex items-start gap-2">
               <input
                 type={type === "single" ? "radio" : "checkbox"}
-                className="mt-3 accent-ink"
+                className="mt-3 accent-orange-600"
                 name="correct-option"
                 checked={Boolean(optionValues?.[index]?.is_correct)}
                 onChange={(event) => setCorrect(index, event.target.checked)}

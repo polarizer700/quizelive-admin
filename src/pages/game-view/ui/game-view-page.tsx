@@ -64,7 +64,7 @@ function GameView({ gameId }: { gameId: string }) {
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
     >
       <div>
-        <Link to="/quizzes" className="font-mono text-xs font-bold uppercase text-stone-500 transition hover:text-ink">
+        <Link to="/quizzes" className="text-xs font-medium text-stone-500 transition hover:text-ink">
           ← К витрине
         </Link>
         <div className="mt-3">
@@ -81,7 +81,7 @@ function GameView({ gameId }: { gameId: string }) {
                   <Link
                     to="/quizzes/$quizId"
                     params={{ quizId: gameId }}
-                    className="inline-flex items-center gap-1.5 rounded-2xl bg-stone-950 px-3.5 py-2 text-sm text-white transition hover:bg-stone-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-stone-700"
                   >
                     Редактировать
                     <ArrowUpRight size={14} />
@@ -123,7 +123,7 @@ function GameView({ gameId }: { gameId: string }) {
             {questions.data.map((question) => (
               <li
                 key={question.id}
-                className="flex items-center gap-3 rounded-2xl border border-white/60 bg-white/45 px-3 py-2"
+                className="flex items-center gap-3 rounded-lg border border-stone-200 bg-white px-3 py-2"
               >
                 {question.image_url ? (
                   <img src={question.image_url} alt="" className="h-12 w-12 rounded-xl object-cover" />

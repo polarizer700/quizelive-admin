@@ -1,6 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Outlet, redirect } from "@tanstack/react-router";
 
-import { canEditQuizzes, canManageUsers, useSessionStore } from "@entities/session";
+import { canManageUsers, useSessionStore } from "@entities/session";
 import { ForgotPasswordPage } from "@pages/forgot-password";
 import { LoginPage } from "@pages/login";
 import { RegisterPage } from "@pages/register";
@@ -8,7 +8,6 @@ import { ResetPasswordPage } from "@pages/reset-password";
 import { DashboardPage } from "@pages/dashboard";
 import { ProfilePage } from "@pages/profile";
 import { GameViewPage } from "@pages/game-view";
-import { QuizCreatePage } from "@pages/quiz-create";
 import { QuizEditorPage } from "@pages/quiz-editor";
 import { QuizzesAllPage, QuizzesMinePage, QuizzesPage } from "@pages/quizzes";
 import { UsersPage } from "@pages/users";
@@ -108,15 +107,6 @@ const quizzesAllRoute = createRoute({
   component: QuizzesAllPage,
 });
 
-const quizCreateRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "quizzes/new",
-  beforeLoad: () => {
-    if (!canEditQuizzes(useSessionStore.getState().user?.role)) throw redirect({ to: "/quizzes" });
-  },
-  component: QuizCreatePage,
-});
-
 const quizRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "quizzes/$quizId",
@@ -163,7 +153,6 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute,
     quizzesRoute.addChildren([quizzesIndexRoute, quizzesMineRoute, quizzesAllRoute]),
-    quizCreateRoute,
     quizRoute,
     gameViewRoute,
     usersRoute,

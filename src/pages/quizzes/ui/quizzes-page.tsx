@@ -2,18 +2,20 @@ import { Link, Outlet } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 
 import { canEditQuizzes, useSessionStore } from "@entities/session";
+import { useQuizWizardStore } from "@features/quiz-wizard";
 import { PageHeader } from "@shared/ui";
 
 // Роутер склеивает className и activeProps.className, поэтому конфликтующие
 // утилиты (bg-*, text-*) выносим в active/inactive — иначе побеждает порядок в CSS.
 const tabBaseClass =
-  "rounded-xl border-[3px] border-ink px-4 py-2 font-mono text-sm font-bold uppercase tracking-wide shadow-[3px_3px_0_#111] transition";
-const tabActiveClass = "bg-ink text-paper shadow-[3px_3px_0_rgba(17,17,17,0.35)]";
-const tabInactiveClass = "bg-white text-ink hover:bg-acid";
+  "rounded-md px-4 py-1.5 text-sm font-medium transition";
+const tabActiveClass = "bg-white text-stone-900 shadow-sm";
+const tabInactiveClass = "text-stone-600 hover:text-stone-900";
 
 export function QuizzesPage() {
   const user = useSessionStore((state) => state.user);
   const canEdit = canEditQuizzes(user?.role);
+  const openWizard = useQuizWizardStore((state) => state.setOpen);
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -23,18 +25,19 @@ export function QuizzesPage() {
         description="Готовьте вопросы, публикуйте пакет и открывайте экран в зале."
         action={
           canEdit ? (
-            <Link
-              to="/quizzes/new"
-              className="inline-flex items-center gap-2 rounded-xl border-[3px] border-ink bg-acid px-4 py-2.5 text-sm font-bold text-ink shadow-[4px_4px_0_#111] transition hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#111]"
+            <button
+              type="button"
+              onClick={() => openWizard(true)}
+              className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-orange-700"
             >
               <Plus size={16} />
               Новая игра
-            </Link>
+            </button>
           ) : null
         }
       />
 
-      <nav className="flex gap-2">
+      <nav className="flex w-fit gap-1 rounded-lg bg-stone-100 p-1">
         <Link
           to="/quizzes/mine"
           className={tabBaseClass}

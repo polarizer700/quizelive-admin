@@ -45,14 +45,14 @@ export function JeopardyBoard({
               {rounds.map((round) => (
                 <th
                   key={round.id}
-                  className="min-w-32 rounded-xl border-[3px] border-ink bg-ink px-3 py-2 text-left align-top text-sm font-bold uppercase tracking-wide text-acid"
+                  className="min-w-32 rounded-lg bg-stone-900 px-3 py-2 text-left align-top text-sm font-semibold text-stone-50"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span className="break-words">{round.title}</span>
                     {canEdit ? (
                       <button
                         type="button"
-                        className="shrink-0 rounded-md p-1 text-stone-400 transition hover:bg-white/10 hover:text-pink"
+                        className="shrink-0 rounded-md p-1 text-stone-400 transition hover:bg-white/10 hover:text-red-400"
                         aria-label={`Удалить категорию ${round.title}`}
                         onClick={() => {
                           const count = questions.filter((question) => question.round_id === round.id).length;
@@ -70,7 +70,7 @@ export function JeopardyBoard({
                 </th>
               ))}
               {canEdit ? (
-                <th className="min-w-40 rounded-xl border-[3px] border-dashed border-stone-300 px-3 py-2 align-top">
+                <th className="min-w-40 rounded-lg border border-dashed border-stone-300 px-3 py-2 align-top">
                   <form
                     className="flex gap-1"
                     onSubmit={(event) => {
@@ -109,15 +109,15 @@ export function JeopardyBoard({
                         disabled={!canEdit && !cell}
                         onClick={() => onSelectCell(round.id, cell?.id ?? null, points)}
                         className={cn(
-                          "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl border-[3px] px-2 py-2 transition",
+                          "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-lg border px-2 py-2 transition",
                           selected
-                            ? "border-orange-400 bg-orange-50 shadow-sm"
+                            ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500/30"
                             : cell
-                              ? "border-ink bg-white shadow-[3px_3px_0_#111] hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#111]"
-                              : "border-dashed border-stone-300 text-stone-400 hover:border-stone-400 hover:bg-white/60",
+                              ? "border-stone-200 bg-white shadow-sm hover:border-stone-300 hover:shadow"
+                              : "border-dashed border-stone-300 text-stone-400 hover:border-stone-400 hover:bg-stone-50",
                         )}
                       >
-                        <span className={cn("text-lg font-black", cell ? "text-ink" : "text-stone-400")}>
+                        <span className={cn("text-lg font-semibold", cell ? "text-ink" : "text-stone-400")}>
                           {points}
                         </span>
                         {cell ? (

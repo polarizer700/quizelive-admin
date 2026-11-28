@@ -1,6 +1,6 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
-const DEFAULT_COLORS = ["#2b4bff", "#ff5da2", "#4fe3b0", "#d8d4c8", "#e8ff47"];
+const DEFAULT_COLORS = ["#4f46e5", "#f59e0b", "#10b981", "#d4d4d8", "#8b5cf6"];
 
 export type DonutSlice = {
   name: string;
@@ -48,9 +48,9 @@ export function StatusDonut({
           <Tooltip
             formatter={(value) => [String(value ?? 0), ""]}
             contentStyle={{
-              borderRadius: 12,
-              border: "1px solid rgba(255,255,255,0.7)",
-              background: "rgba(255,255,255,0.92)",
+              borderRadius: 8,
+              border: "1px solid #e4e4e7",
+              background: "#ffffff",
               fontSize: 12,
             }}
           />

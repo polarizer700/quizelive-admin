@@ -103,7 +103,7 @@ export function ApiSelect({
         }}
       />
       {open ? (
-        <div className="absolute z-40 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border-[3px] border-ink bg-white shadow-[4px_4px_0_#111]">
+        <div className="absolute z-40 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-stone-200 bg-white py-1 shadow-lg">
           {loading ? <p className="px-3 py-2 text-sm text-stone-500">Ищем…</p> : null}
           {!loading && options.length === 0 ? <p className="px-3 py-2 text-sm text-stone-500">{emptyLabel}</p> : null}
           {!loading &&
@@ -112,8 +112,8 @@ export function ApiSelect({
                 key={option}
                 type="button"
                 className={cn(
-                  "block w-full px-3 py-2 text-left text-sm font-bold text-ink transition hover:bg-acid",
-                  index === highlight && "bg-acid",
+                  "block w-full px-3 py-2 text-left text-sm text-stone-700 transition hover:bg-stone-100",
+                  index === highlight && "bg-stone-100",
                 )}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pick(option)}

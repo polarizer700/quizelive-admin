@@ -2,7 +2,7 @@ import { Area, AreaChart, ResponsiveContainer } from "recharts";
 
 export function Sparkline({
   values,
-  color = "#2b4bff",
+  color = "#4f46e5",
 }: {
   values: number[];
   color?: string;

@@ -36,12 +36,8 @@ export function UserForm({ onSubmit }: { onSubmit: (values: UserValues) => Promi
   }
 
   return (
-    <form className="grid gap-4 md:grid-cols-[1fr_1fr_180px_auto] md:items-end" onSubmit={form.handleSubmit(submit)}>
-      {formError ? (
-        <div className="md:col-span-4">
-          <Notice>{formError}</Notice>
-        </div>
-      ) : null}
+    <form className="flex flex-col gap-4" onSubmit={form.handleSubmit(submit)}>
+      {formError ? <Notice>{formError}</Notice> : null}
       <div>
         <Label htmlFor="user-email">Почта</Label>
         <Input id="user-email" type="email" autoComplete="off" {...form.register("email")} />
@@ -61,9 +57,11 @@ export function UserForm({ onSubmit }: { onSubmit: (values: UserValues) => Promi
           <option value="host">{roleLabel.host}</option>
         </Select>
       </div>
-      <Button disabled={form.formState.isSubmitting} type="submit">
-        {form.formState.isSubmitting ? "Создаём…" : "Создать"}
-      </Button>
+      <div>
+        <Button disabled={form.formState.isSubmitting} type="submit">
+          {form.formState.isSubmitting ? "Создаём…" : "Создать"}
+        </Button>
+      </div>
     </form>
   );
 }

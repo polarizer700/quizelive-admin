@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 
 import { LegalLinks } from "@widgets/legal-links";
+import { QuizWizard } from "@features/quiz-wizard";
 import { cn } from "@shared/lib/cn";
 import { Header } from "./header";
 import { Sidebar } from "./sidebar";
@@ -56,7 +57,7 @@ export function AppShell() {
       {/* Десктопный сайдбар: развёрнутый или свёрнутый до иконок */}
       <motion.aside
         className={cn(
-          "sticky top-0 z-10 hidden h-screen overflow-hidden border-r-[3px] border-ink bg-white transition-[width] duration-300 ease-out md:block",
+          "sticky top-0 z-10 hidden h-screen overflow-hidden border-r border-stone-200 bg-white transition-[width] duration-300 ease-out md:block",
           collapsed ? "w-[72px]" : "w-[272px]",
         )}
         initial={reduceMotion ? false : { opacity: 0, x: -16 }}
@@ -73,7 +74,7 @@ export function AppShell() {
             <motion.button
               type="button"
               aria-label="Закрыть меню"
-              className="absolute inset-0 bg-ink/50"
+              className="absolute inset-0 bg-stone-950/50"
               onClick={() => setDrawerOpen(false)}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -81,7 +82,7 @@ export function AppShell() {
               transition={{ duration: reduceMotion ? 0 : 0.2 }}
             />
             <motion.aside
-              className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] overflow-y-auto border-r-[3px] border-ink bg-white"
+              className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] overflow-y-auto border-r border-stone-200 bg-white"
               initial={reduceMotion ? false : { x: "-100%" }}
               animate={{ x: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { x: "-100%" }}
@@ -91,7 +92,7 @@ export function AppShell() {
                 type="button"
                 aria-label="Закрыть меню"
                 onClick={() => setDrawerOpen(false)}
-                className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-xl border-[3px] border-ink bg-paper text-ink shadow-[2px_2px_0_#111] transition hover:bg-acid"
+                className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-lg text-stone-500 transition hover:bg-stone-100 hover:text-stone-900"
               >
                 <X size={16} />
               </button>
@@ -107,8 +108,10 @@ export function AppShell() {
         <div className="flex-1">
           <Outlet />
         </div>
-        <LegalLinks className="mt-10 border-t-[3px] border-ink pt-4" />
+        <LegalLinks className="mt-10 border-t border-stone-200 pt-4" />
       </main>
+
+      <QuizWizard />
     </div>
   );
 }

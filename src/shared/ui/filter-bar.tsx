@@ -48,7 +48,7 @@ export function FilterBar({
           <ListFilter size={16} />
           Добавить фильтр
           {active.length > 0 ? (
-            <span className="rounded-lg border-2 border-ink bg-acid px-1.5 py-0.5 font-mono text-xs font-bold">{active.length}</span>
+            <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-xs font-medium text-orange-700">{active.length}</span>
           ) : null}
         </Button>
       </div>
@@ -60,7 +60,7 @@ export function FilterBar({
             return (
               <span
                 key={def.key}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-xl border-[3px] border-ink bg-acid px-3 py-1.5 text-sm font-bold text-ink shadow-[3px_3px_0_#111]"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-sm text-stone-700 shadow-sm"
               >
                 <button type="button" className="min-w-0 truncate hover:underline" onClick={() => onChipClick(def.key)}>
                   {def.label}: {selected.map((value) => optionLabel(def, value)).join(", ")}
@@ -68,7 +68,7 @@ export function FilterBar({
                 <button
                   type="button"
                   aria-label={`Убрать фильтр «${def.label}»`}
-                  className="shrink-0 text-stone-600 transition hover:text-pink"
+                  className="shrink-0 text-stone-400 transition hover:text-red-600"
                   onClick={() => onChipRemove(def.key)}
                 >
                   <X size={14} />

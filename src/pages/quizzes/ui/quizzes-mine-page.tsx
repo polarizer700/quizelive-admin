@@ -52,7 +52,7 @@ export function QuizzesMinePage() {
       {quizzes.isError ? <Notice>{errorMessage(quizzes.error, "Не удалось загрузить игры")}</Notice> : null}
 
       <section className="flex flex-col gap-4">
-        <h2 className="font-mono text-sm font-bold uppercase tracking-[0.14em] text-ink">Мои игры</h2>
+        <h2 className="text-sm font-semibold text-ink">Мои игры</h2>
         <QuizFilters filters={filters} />
         {quizzes.isLoading ? <p className="text-sm text-stone-500">Загрузка…</p> : null}
         {quizzes.data ? (
