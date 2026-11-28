@@ -12,6 +12,7 @@ import { QuizCreatePage } from "@pages/quiz-create";
 import { QuizEditorPage } from "@pages/quiz-editor";
 import { QuizzesAllPage, QuizzesMinePage, QuizzesPage } from "@pages/quizzes";
 import { UsersPage } from "@pages/users";
+import { ModerationPage } from "@pages/moderation";
 import { VerifyEmailPage } from "@pages/verify-email";
 import { AppShell } from "@widgets/app-shell";
 
@@ -137,6 +138,15 @@ const usersRoute = createRoute({
   component: UsersPage,
 });
 
+const moderationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "moderation",
+  beforeLoad: () => {
+    if (!canManageUsers(useSessionStore.getState().user?.role)) throw redirect({ to: "/quizzes" });
+  },
+  component: ModerationPage,
+});
+
 const profileRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "profile",
@@ -157,6 +167,7 @@ const routeTree = rootRoute.addChildren([
     quizRoute,
     gameViewRoute,
     usersRoute,
+    moderationRoute,
     profileRoute,
   ]),
 ]);

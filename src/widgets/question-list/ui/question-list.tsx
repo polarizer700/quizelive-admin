@@ -57,9 +57,10 @@ export function QuestionList({
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={questions.map((question) => question.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-col gap-2">
-          {questions.map((question) => (
+          {questions.map((question, index) => (
             <SortableQuestion
               key={question.id}
+              index={index}
               question={question}
               selected={question.id === selectedId}
               canEdit={canEdit}
@@ -74,11 +75,13 @@ export function QuestionList({
 
 function SortableQuestion({
   question,
+  index,
   selected,
   canEdit,
   onSelect,
 }: {
   question: Question;
+  index: number;
   selected: boolean;
   canEdit: boolean;
   onSelect: (id: string) => void;
@@ -114,10 +117,9 @@ function SortableQuestion({
       )}
       <button type="button" className="min-w-0 flex-1 px-1 py-1 text-left" onClick={() => onSelect(question.id)}>
         <span className="block truncate text-sm font-medium">
-          {question.position}. {question.text}
+          {index + 1}. {question.text}
         </span>
         <span className="text-xs text-stone-500">
-          {question.category ? `${question.category} · ` : ""}
           {questionTypeLabel[question.type]} · {question.points} б. · {question.time_limit_sec} с
         </span>
       </button>

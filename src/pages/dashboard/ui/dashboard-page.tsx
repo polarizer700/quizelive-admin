@@ -61,7 +61,7 @@ export function DashboardPage() {
   const name = user?.email?.split("@")[0] ?? "студия";
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="font-mono text-xs font-bold uppercase tracking-[0.22em] text-cobalt">Студия</p>

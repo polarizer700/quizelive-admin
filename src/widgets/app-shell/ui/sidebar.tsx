@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Clapperboard, Gauge, LayoutGrid, PanelLeftClose, PanelLeftOpen, Users } from "lucide-react";
+import { Clapperboard, Gauge, LayoutGrid, PanelLeftClose, PanelLeftOpen, ShieldAlert, Users } from "lucide-react";
 
 import { canManageUsers, useSessionStore } from "@entities/session";
 import { cn } from "@shared/lib/cn";
@@ -92,6 +92,19 @@ export function Sidebar({
           >
             <Users size={16} className="shrink-0" />
             {collapsed ? <span className="sr-only">Пользователи</span> : "Пользователи"}
+          </Link>
+        ) : null}
+        {canManageUsers(role) ? (
+          <Link
+            to="/moderation"
+            onClick={onNavigate}
+            title={collapsed ? "Модерация" : undefined}
+            className={linkClass}
+            activeProps={{ className: navLinkActiveClass }}
+            inactiveProps={{ className: navLinkInactiveClass }}
+          >
+            <ShieldAlert size={16} className="shrink-0" />
+            {collapsed ? <span className="sr-only">Модерация</span> : "Модерация"}
           </Link>
         ) : null}
       </nav>

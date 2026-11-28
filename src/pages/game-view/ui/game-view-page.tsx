@@ -133,7 +133,7 @@ function GameView({ gameId }: { gameId: string }) {
                     {question.position}. {question.text}
                   </span>
                   <span className="text-xs text-stone-500">
-                    {question.category ? `${question.category} · ` : ""}
+                    {question.round_title ? `${question.round_title} · ` : ""}
                     {questionTypeLabel[question.type]} · {question.points} б. · {question.time_limit_sec} с
                   </span>
                 </div>

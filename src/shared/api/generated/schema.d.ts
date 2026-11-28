@@ -285,6 +285,144 @@ export interface paths {
         patch: operations["updateQuestion"];
         trace?: never;
     };
+    "/api/v1/quizzes/{quizId}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listRounds"];
+        put?: never;
+        post: operations["createRound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/rounds/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reorderRounds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/rounds/{roundId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+                roundId: components["parameters"]["RoundId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteRound"];
+        options?: never;
+        head?: never;
+        patch: operations["updateRound"];
+        trace?: never;
+    };
+    "/api/v1/moderation/stop-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStopWords"];
+        put?: never;
+        post: operations["createStopWord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/stop-words/{stopWordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stopWordId: components["parameters"]["StopWordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteStopWord"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listModerationFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/flags/{flagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: components["parameters"]["FlagId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["resolveModerationFlag"];
+        trace?: never;
+    };
+    "/api/v1/moderation/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ручной полный прогон сканера по всем играм (помимо ночного расписания) */
+        post: operations["runModerationScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -310,6 +448,30 @@ export interface components {
         };
         /** @enum {string} */
         QuestionType: "single" | "multiple" | "text";
+        /**
+         * @description Механика раунда: standard — вопросы по очереди, matching — вопрос на сопоставление,
+         *     blitz — быстрый раунд, board_column — колонка доски в своей игре.
+         * @enum {string}
+         */
+        RoundMechanic: "standard" | "matching" | "blitz" | "board_column";
+        Round: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            quiz_id: string;
+            title: string;
+            position: number;
+            mechanic: components["schemas"]["RoundMechanic"];
+            /** Format: int64 */
+            questions_count: number;
+        };
+        RoundInput: {
+            title: string;
+            mechanic: components["schemas"]["RoundMechanic"];
+        };
+        ReorderRoundsRequest: {
+            round_ids: string[];
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -441,8 +603,11 @@ export interface components {
             text: string;
             time_limit_sec: number;
             points: number;
-            /** @description Необязательная категория (раунд) вопроса */
-            category?: string;
+            /**
+             * Format: uuid
+             * @description Раунд, которому принадлежит вопрос. При обновлении игнорируется
+             */
+            round_id: string;
             options?: components["schemas"]["AnswerOptionInput"][];
             text_answers?: string[];
         };
@@ -451,18 +616,87 @@ export interface components {
             id: string;
             /** Format: uuid */
             quiz_id: string;
+            /** Format: uuid */
+            round_id: string;
+            /** @description Название раунда, денормализовано для отображения */
+            round_title: string;
             position: number;
             type: components["schemas"]["QuestionType"];
             text: string;
             time_limit_sec: number;
             points: number;
-            category: string;
             image_url?: string;
             options: components["schemas"]["AnswerOption"][];
             text_answers: string[];
         };
         ReorderQuestionsRequest: {
+            /**
+             * Format: uuid
+             * @description Раунд, внутри которого меняется порядок
+             */
+            round_id: string;
             question_ids: string[];
+        };
+        StopWord: {
+            /** Format: uuid */
+            id: string;
+            word: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        StopWordList: {
+            items: components["schemas"]["StopWord"][];
+            /** Format: int64 */
+            total: number;
+        };
+        CreateStopWordRequest: {
+            /** @description Слово или фраза; регистр и ё/е не важны */
+            word: string;
+        };
+        /**
+         * @description Какое поле поймало стоп-слово:
+         *     название/описание игры, текст вопроса, название раунда, вариант ответа, текстовый ответ.
+         * @enum {string}
+         */
+        ModerationField: "quiz_title" | "quiz_description" | "question_text" | "question_category" | "round_title" | "option_text" | "text_answer";
+        /**
+         * @description open — ждёт разбора, reviewed — проверено, dismissed — ложное срабатывание.
+         * @enum {string}
+         */
+        ModerationFlagStatus: "open" | "reviewed" | "dismissed";
+        ModerationFlag: {
+            /** Format: uuid */
+            id: string;
+            stop_word: string;
+            /** Format: uuid */
+            quiz_id: string;
+            quiz_title: string;
+            /** Format: uuid */
+            question_id?: string;
+            field: components["schemas"]["ModerationField"];
+            /** @description Фрагмент текста, в котором найдено слово */
+            excerpt: string;
+            status: components["schemas"]["ModerationFlagStatus"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at?: string;
+        };
+        ModerationFlagList: {
+            items: components["schemas"]["ModerationFlag"][];
+            /** Format: int64 */
+            total: number;
+        };
+        UpdateModerationFlagRequest: {
+            status: components["schemas"]["ModerationFlagStatus"];
+        };
+        ModerationScanResult: {
+            /** @description Сколько текстовых полей проверено */
+            texts_scanned: number;
+            /** @description Сколько новых флагов создано этим прогоном */
+            flags_new: number;
+            /** @description Всего открытых флагов после прогона */
+            flags_open: number;
         };
     };
     responses: {
@@ -518,6 +752,9 @@ export interface components {
         UserId: string;
         QuizId: string;
         QuestionId: string;
+        RoundId: string;
+        StopWordId: string;
+        FlagId: string;
     };
     requestBodies: never;
     headers: never;
@@ -1196,6 +1433,303 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listRounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Раунды игры */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundInput"];
+            };
+        };
+        responses: {
+            /** @description Раунд создан */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reorderRounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderRoundsRequest"];
+            };
+        };
+        responses: {
+            /** @description Новый порядок */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+                roundId: components["parameters"]["RoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Раунд удалён вместе с его вопросами */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+                roundId: components["parameters"]["RoundId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoundInput"];
+            };
+        };
+        responses: {
+            /** @description Раунд обновлён */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStopWords: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Поиск по слову */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Словарь стоп-слов */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopWordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createStopWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStopWordRequest"];
+            };
+        };
+        responses: {
+            /** @description Слово добавлено */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopWord"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteStopWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stopWordId: components["parameters"]["StopWordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Слово удалено (связанные флаги удаляются каскадом) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listModerationFlags: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                /** @description Фильтр по статусам (несколько значений через запятую — ИЛИ) */
+                status?: components["schemas"]["ModerationFlagStatus"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Найденные совпадения стоп-слов */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationFlagList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    resolveModerationFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: components["parameters"]["FlagId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateModerationFlagRequest"];
+            };
+        };
+        responses: {
+            /** @description Статус флага обновлён */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationFlag"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runModerationScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Сканирование завершено */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationScanResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

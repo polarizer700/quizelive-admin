@@ -61,11 +61,11 @@ export function deleteQuestion(quizId: string, questionId: string) {
   );
 }
 
-export function reorderQuestions(quizId: string, questionIds: string[]) {
+export function reorderQuestions(quizId: string, roundId: string, questionIds: string[]) {
   return call<Question[]>(() =>
     api.POST("/api/v1/quizzes/{quizId}/questions/reorder", {
       params: { path: { quizId } },
-      body: { question_ids: questionIds },
+      body: { round_id: roundId, question_ids: questionIds },
     }),
   );
 }

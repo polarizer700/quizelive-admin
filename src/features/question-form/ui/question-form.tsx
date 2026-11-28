@@ -3,24 +3,21 @@ import { useEffect, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import type { Question, QuestionInput } from "@entities/question";
-import { listCategories } from "@entities/question";
+import type { Round } from "@entities/round";
 import { questionTypeLabel } from "@entities/session";
 import { ApiError } from "@shared/api";
-import { ApiSelect, Button, FieldError, Input, Label, Notice, Select, Textarea } from "@shared/ui";
+import { Button, FieldError, Input, Label, Notice, Select, Textarea } from "@shared/ui";
 
 import { emptyQuestion, questionSchema, type QuestionValues } from "../model/schema";
 import { ImageDropzone } from "./image-dropzone";
 
-// Стабильная ссылка — используется в deps ApiSelect
-const loadCategoryOptions = (query: string) => listCategories(query);
-
-function toValues(question: Question): QuestionValues {
+function toValues(question: Question, fixedRoundId?: string): QuestionValues {
   return {
     type: question.type,
     text: question.text,
     time_limit_sec: question.time_limit_sec,
     points: question.points,
-    category: question.category,
+    round_id: fixedRoundId ?? question.round_id,
     options:
       question.options.length > 0
         ? question.options.map((option) => ({ text: option.text, is_correct: option.is_correct }))
@@ -35,7 +32,7 @@ function toPayload(values: QuestionValues): QuestionInput {
     text: values.text.trim(),
     time_limit_sec: values.time_limit_sec,
     points: values.points,
-    category: values.category.trim(),
+    round_id: values.round_id,
   };
 
   if (values.type === "text") {
@@ -57,14 +54,41 @@ function listMessage(error: { message?: string; root?: { message?: string } } | 
   return error?.message || error?.root?.message;
 }
 
+function defaults(
+  question: Question | null,
+  fixedRoundId?: string,
+  defaultPoints?: number,
+  defaultType?: QuestionValues["type"],
+): QuestionValues {
+  if (question) return toValues(question, fixedRoundId);
+
+  return {
+    ...emptyQuestion,
+    type: defaultType ?? emptyQuestion.type,
+    points: defaultPoints ?? emptyQuestion.points,
+    round_id: fixedRoundId ?? "",
+  };
+}
+
 export function QuestionForm({
   question,
+  rounds,
+  fixedRoundId,
+  defaultPoints,
+  defaultType,
   onSubmit,
   onDelete,
   onUploadImage,
   onDeleteImage,
 }: {
   question: Question | null;
+  rounds: Round[];
+  /** Раунд задан контекстом (доска своей игры, секция раунда) — выбор скрыт */
+  fixedRoundId?: string;
+  /** Баллы по умолчанию для нового вопроса — например, номинал ячейки доски */
+  defaultPoints?: number;
+  /** Тип по умолчанию для нового вопроса */
+  defaultType?: QuestionValues["type"];
   onSubmit: (body: QuestionInput, image: File | null) => Promise<void>;
   onDelete?: () => Promise<void>;
   onUploadImage?: (file: File) => Promise<void>;
@@ -76,7 +100,7 @@ export function QuestionForm({
   const [pendingPreview, setPendingPreview] = useState<string | null>(null);
   const form = useForm<QuestionValues>({
     resolver: zodResolver(questionSchema),
-    defaultValues: question ? toValues(question) : emptyQuestion,
+    defaultValues: defaults(question, fixedRoundId, defaultPoints, defaultType),
   });
   const options = useFieldArray({ control: form.control, name: "options" });
   const answers = useWatch({ control: form.control, name: "text_answers" });
@@ -84,8 +108,8 @@ export function QuestionForm({
   const optionValues = useWatch({ control: form.control, name: "options" });
 
   useEffect(() => {
-    form.reset(question ? toValues(question) : emptyQuestion);
-  }, [form, question]);
+    form.reset(defaults(question, fixedRoundId, defaultPoints, defaultType));
+  }, [form, question, fixedRoundId, defaultPoints, defaultType]);
 
   useEffect(
     () => () => {
@@ -102,7 +126,7 @@ export function QuestionForm({
       if (error instanceof ApiError) {
         setFormError(error.message);
         for (const [field, message] of Object.entries(error.fields)) {
-          if (field === "text" || field === "type" || field === "time_limit_sec" || field === "points" || field === "category" || field === "options" || field === "text_answers") {
+          if (field === "text" || field === "type" || field === "time_limit_sec" || field === "points" || field === "round_id" || field === "options" || field === "text_answers") {
             form.setError(field, { message });
           }
         }
@@ -201,19 +225,22 @@ export function QuestionForm({
           />
         )}
       </div>
-      <div>
-        <Label htmlFor="question-category">
-          Категория <span className="font-normal text-stone-400">(необязательно, для квиза и своей игры — раунд)</span>
-        </Label>
-        <ApiSelect
-          id="question-category"
-          placeholder="Например: Блиц"
-          value={form.watch("category")}
-          loadOptions={loadCategoryOptions}
-          onChange={(next) => form.setValue("category", next, { shouldDirty: true })}
-        />
-        <FieldError>{form.formState.errors.category?.message}</FieldError>
-      </div>
+      {fixedRoundId ? null : (
+        <div>
+          <Label htmlFor="question-round">Раунд</Label>
+          <Select id="question-round" {...form.register("round_id")}>
+            <option value="" disabled>
+              Выберите раунд
+            </option>
+            {rounds.map((round) => (
+              <option key={round.id} value={round.id}>
+                {round.title}
+              </option>
+            ))}
+          </Select>
+          <FieldError>{form.formState.errors.round_id?.message}</FieldError>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="question-time">Секунды</Label>

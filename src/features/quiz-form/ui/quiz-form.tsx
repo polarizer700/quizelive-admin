@@ -4,9 +4,17 @@ import { useForm, useWatch } from "react-hook-form";
 
 import { gameTypeLabel, statusLabel } from "@entities/session";
 import { ApiError } from "@shared/api";
+import { cn } from "@shared/lib/cn";
 import { Button, FieldError, Input, Label, Notice, Select, Textarea } from "@shared/ui";
 
 import { quizSchema, type QuizValues } from "../model/schema";
+
+const gameTypeHint = {
+  quiz: "Вопросы идут друг за другом, игроки отвечают на каждый сразу.",
+  pub_quiz:
+    "Вопросы собраны в раунды («Разминка», «Блиц»…). Ответы можно менять до конца раунда, правильные показываются после.",
+  jeopardy: "Доска из категорий и номиналов 100–500: игроки выбирают ячейки, как в «Своей игре».",
+} as const;
 
 export function QuizForm({
   initial,
@@ -69,16 +77,27 @@ export function QuizForm({
         <FieldError>{form.formState.errors.description?.message}</FieldError>
       </div>
       <div>
-        <Label htmlFor="quiz-game-type">Тип игры</Label>
-        <Select id="quiz-game-type" {...form.register("game_type")}>
-          <option value="quiz">{gameTypeLabel.quiz}</option>
-          <option value="pub_quiz">{gameTypeLabel.pub_quiz}</option>
-          <option value="jeopardy">{gameTypeLabel.jeopardy}</option>
-        </Select>
+        <Label>Тип игры</Label>
+        <div className="flex flex-col gap-2">
+          {(["quiz", "pub_quiz", "jeopardy"] as const).map((value) => (
+            <label
+              key={value}
+              className={cn(
+                "flex cursor-pointer items-start gap-3 rounded-2xl border-[3px] px-3 py-2 transition",
+                gameType === value
+                  ? "border-ink bg-white shadow-[3px_3px_0_#111]"
+                  : "border-stone-200 bg-white/50 hover:border-stone-400",
+              )}
+            >
+              <input type="radio" value={value} className="mt-1" {...form.register("game_type")} />
+              <span>
+                <span className="block font-bold text-ink">{gameTypeLabel[value]}</span>
+                <span className="block text-xs text-stone-500">{gameTypeHint[value]}</span>
+              </span>
+            </label>
+          ))}
+        </div>
         <FieldError>{form.formState.errors.game_type?.message}</FieldError>
-        <p className="mt-1 text-xs text-stone-400">
-          Квиз и своя игра группируют вопросы в раунды по категориям.
-        </p>
       </div>
       {gameType === "pub_quiz" ? (
         <div>

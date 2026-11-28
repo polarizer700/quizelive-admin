@@ -19,9 +19,22 @@ import {
   type Question,
   type QuestionInput,
 } from "@entities/question";
+import {
+  createRound,
+  defaultMechanic,
+  deleteRound,
+  listRounds,
+  reorderRounds,
+  roundKeys,
+  updateRound,
+  type Round,
+  type RoundInput,
+} from "@entities/round";
 import { QuestionForm } from "@features/question-form";
 import { QuizForm, type QuizValues } from "@features/quiz-form";
+import { JeopardyBoard } from "@widgets/jeopardy-board";
 import { QuestionList } from "@widgets/question-list";
+import { RoundsPanel } from "@widgets/rounds-panel";
 import { ApiError, errorMessage } from "@shared/api";
 import { tvDeepLink } from "@shared/config/play";
 import { Badge, Button, Notice, Panel, StatCard, TrendArea } from "@shared/ui";
@@ -53,16 +66,26 @@ function ForbiddenScreen() {
   );
 }
 
+/** Контекст нового вопроса: в каком раунде и с каким номиналом создаём */
+type DraftContext = { roundId: string; points?: number };
+
 function QuizEditor({ quizId }: { quizId: string }) {
   const user = useSessionStore((state) => state.user);
   const role = user?.role;
   const canEdit = canEditQuizzes(role);
   const queryClient = useQueryClient();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [draft, setDraft] = useState<DraftContext | null>(null);
   const [actionError, setActionError] = useState("");
 
   const quiz = useQuery({ queryKey: quizKeys.detail(quizId), queryFn: () => getQuiz(quizId) });
+  const rounds = useQuery({ queryKey: roundKeys.list(quizId), queryFn: () => listRounds(quizId) });
   const questions = useQuery({ queryKey: questionKeys.list(quizId), queryFn: () => listQuestions(quizId) });
+
+  const invalidateContent = async () => {
+    await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+    await queryClient.invalidateQueries({ queryKey: roundKeys.list(quizId) });
+  };
 
   const saveQuiz = useMutation({
     mutationFn: (values: QuizValues) =>
@@ -99,7 +122,7 @@ function QuizEditor({ quizId }: { quizId: string }) {
     onSuccess: async (question) => {
       setActionError("");
       setChosen(question.id);
-      await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+      await invalidateContent();
     },
   });
 
@@ -108,17 +131,62 @@ function QuizEditor({ quizId }: { quizId: string }) {
     onSuccess: async () => {
       setChosen(null);
       setActionError("");
-      await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+      await invalidateContent();
     },
     onError: (error) => setActionError(errorMessage(error, "Не удалось удалить вопрос")),
   });
 
   const reorder = useMutation({
-    mutationFn: (ids: string[]) => reorderQuestions(quizId, ids),
-    onMutate: async (ids) => {
+    mutationFn: ({ roundId, ids }: { roundId: string; ids: string[] }) => reorderQuestions(quizId, roundId, ids),
+    onMutate: async ({ roundId, ids }) => {
       await queryClient.cancelQueries({ queryKey: questionKeys.list(quizId) });
       const previous = queryClient.getQueryData<Question[]>(questionKeys.list(quizId));
       queryClient.setQueryData<Question[]>(questionKeys.list(quizId), (current) => {
+        if (!current) return current;
+        const byId = new Map(current.map((item) => [item.id, item]));
+        const ordered = ids.flatMap((id, index) => {
+          const item = byId.get(id);
+          return item ? [{ ...item, position: index + 1 }] : [];
+        });
+        return current.map((item) => (item.round_id === roundId ? (ordered.shift() ?? item) : item));
+      });
+      return { previous };
+    },
+    onError: (error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(questionKeys.list(quizId), context.previous);
+      setActionError(errorMessage(error, "Не удалось изменить порядок"));
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+    },
+  });
+
+  const saveRound = useMutation({
+    mutationFn: ({ roundId, input }: { roundId: string | null; input: RoundInput }) =>
+      roundId ? updateRound(quizId, roundId, input) : createRound(quizId, input),
+    onSuccess: async () => {
+      setActionError("");
+      await invalidateContent();
+    },
+    onError: (error) => setActionError(errorMessage(error, "Не удалось сохранить раунд")),
+  });
+
+  const removeRound = useMutation({
+    mutationFn: (roundId: string) => deleteRound(quizId, roundId),
+    onSuccess: async () => {
+      setChosen(null);
+      setActionError("");
+      await invalidateContent();
+    },
+    onError: (error) => setActionError(errorMessage(error, "Не удалось удалить раунд")),
+  });
+
+  const reorderRoundsM = useMutation({
+    mutationFn: (ids: string[]) => reorderRounds(quizId, ids),
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: roundKeys.list(quizId) });
+      const previous = queryClient.getQueryData<Round[]>(roundKeys.list(quizId));
+      queryClient.setQueryData<Round[]>(roundKeys.list(quizId), (current) => {
         if (!current) return current;
         const byId = new Map(current.map((item) => [item.id, item]));
         return ids.flatMap((id, index) => {
@@ -129,15 +197,17 @@ function QuizEditor({ quizId }: { quizId: string }) {
       return { previous };
     },
     onError: (error, _ids, context) => {
-      if (context?.previous) queryClient.setQueryData(questionKeys.list(quizId), context.previous);
-      setActionError(errorMessage(error, "Не удалось изменить порядок"));
+      if (context?.previous) queryClient.setQueryData(roundKeys.list(quizId), context.previous);
+      setActionError(errorMessage(error, "Не удалось изменить порядок раундов"));
     },
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+      await queryClient.invalidateQueries({ queryKey: roundKeys.list(quizId) });
     },
   });
 
-  const selected = chosen ?? (canEdit && questions.data?.length === 0 ? "new" : null);
+  const gameType = quiz.data?.game_type ?? "quiz";
+
+  const selected = chosen ?? (canEdit && gameType === "quiz" && questions.data?.length === 0 ? "new" : null);
   const current = questions.data?.find((question) => question.id === selected) ?? null;
   const reduceMotion = useReducedMotion();
 
@@ -156,6 +226,24 @@ function QuizEditor({ quizId }: { quizId: string }) {
     return { count: list.length, points, avgTime, trend };
   }, [questions.data]);
 
+  // Новый вопрос всегда создаётся внутри раунда: если раунда нет — создаём дефолтный.
+  const startNewQuestion = async (roundId?: string, points?: number) => {
+    let target = roundId ?? rounds.data?.[0]?.id ?? "";
+    if (!target && quiz.data) {
+      try {
+        const round = await saveRound.mutateAsync({
+          roundId: null,
+          input: { title: "Раунд 1", mechanic: defaultMechanic(gameType) },
+        });
+        target = round.id;
+      } catch {
+        return; // ошибку покажет saveRound через actionError
+      }
+    }
+    setDraft({ roundId: target, points });
+    setChosen("new");
+  };
+
   const own = Boolean(quiz.data && user && (role === "admin" || quiz.data.owner_id === user.id));
   const forbidden =
     (quiz.error instanceof ApiError && quiz.error.status === 403) || Boolean(quiz.data && user && !own);
@@ -163,8 +251,11 @@ function QuizEditor({ quizId }: { quizId: string }) {
     return <ForbiddenScreen />;
   }
 
+  const formRoundId = selected === "new" ? (draft?.roundId ?? "") : (current?.round_id ?? "");
+  const formRound = rounds.data?.find((round) => round.id === formRoundId) ?? null;
+
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <motion.div
         initial={reduceMotion ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -266,52 +357,108 @@ function QuizEditor({ quizId }: { quizId: string }) {
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Panel
-          title="Вопросы"
-          delay={240}
-          action={
-            canEdit ? (
-              <Button tone="ghost" onClick={() => setChosen("new")}>
-                Новый вопрос
-              </Button>
-            ) : null
-          }
-        >
-          {questions.isLoading ? <p className="text-sm text-stone-500">Загрузка…</p> : null}
-          {questions.isError ? <Notice>{errorMessage(questions.error, "Не удалось загрузить вопросы")}</Notice> : null}
-          {questions.data ? (
-            <QuestionList
-              questions={questions.data}
-              selectedId={selected}
-              canEdit={canEdit}
-              onSelect={setChosen}
-              onReorder={(ids) => reorder.mutate(ids)}
-            />
-          ) : null}
-        </Panel>
+        {quiz.data ? (
+          <Panel
+            title={gameType === "jeopardy" ? "Доска" : gameType === "pub_quiz" ? "Раунды" : "Вопросы"}
+            delay={240}
+            action={
+              canEdit && gameType === "quiz" ? (
+                <Button tone="ghost" onClick={() => void startNewQuestion()}>
+                  Новый вопрос
+                </Button>
+              ) : null
+            }
+          >
+            {rounds.isLoading || questions.isLoading ? <p className="text-sm text-stone-500">Загрузка…</p> : null}
+            {rounds.isError ? <Notice>{errorMessage(rounds.error, "Не удалось загрузить раунды")}</Notice> : null}
+            {questions.isError ? <Notice>{errorMessage(questions.error, "Не удалось загрузить вопросы")}</Notice> : null}
+
+            {rounds.data && questions.data && gameType === "jeopardy" ? (
+              <JeopardyBoard
+                rounds={rounds.data}
+                questions={questions.data}
+                selectedId={selected}
+                canEdit={canEdit}
+                onSelectCell={(roundId, questionId, points) => {
+                  if (questionId) {
+                    setChosen(questionId);
+                  } else if (canEdit) {
+                    void startNewQuestion(roundId, points);
+                  }
+                }}
+                onCreateRound={(title) => saveRound.mutate({ roundId: null, input: { title, mechanic: "board_column" } })}
+                onDeleteRound={(roundId) => removeRound.mutate(roundId)}
+              />
+            ) : null}
+
+            {rounds.data && questions.data && gameType === "pub_quiz" ? (
+              <RoundsPanel
+                rounds={rounds.data}
+                questions={questions.data}
+                gameType={gameType}
+                selectedId={selected}
+                canEdit={canEdit}
+                onSelectQuestion={setChosen}
+                onNewQuestion={(roundId) => void startNewQuestion(roundId)}
+                onReorderQuestions={(roundId, ids) => reorder.mutate({ roundId, ids })}
+                onCreateRound={(input) => saveRound.mutate({ roundId: null, input })}
+                onUpdateRound={(roundId, input) => saveRound.mutate({ roundId, input })}
+                onDeleteRound={(roundId) => removeRound.mutate(roundId)}
+                onReorderRounds={(ids) => reorderRoundsM.mutate(ids)}
+              />
+            ) : null}
+
+            {questions.data && gameType === "quiz" ? (
+              <>
+                <QuestionList
+                  questions={questions.data}
+                  selectedId={selected}
+                  canEdit={canEdit}
+                  onSelect={setChosen}
+                  onReorder={(ids) => {
+                    const roundId = questions.data[0]?.round_id;
+                    if (roundId) reorder.mutate({ roundId, ids });
+                  }}
+                />
+                {rounds.data && rounds.data.length > 1 ? (
+                  <p className="mt-3 text-xs text-stone-500">
+                    В игре несколько раундов — порядок меняется внутри каждого раунда отдельно.
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </Panel>
+        ) : null}
 
         {canEdit && selected ? (
-          <Panel title={selected === "new" ? "Новый вопрос" : "Редактор вопроса"} delay={280}>
+          <Panel
+            title={
+              selected === "new"
+                ? `Новый вопрос${formRound ? ` · ${formRound.title}` : ""}${draft?.points ? ` · ${draft.points}` : ""}`
+                : "Редактор вопроса"
+            }
+            delay={280}
+          >
             <QuestionForm
-              key={selected === "new" ? "new" : current?.id ?? selected}
+              key={selected === "new" ? `new-${draft?.roundId ?? ""}-${draft?.points ?? ""}` : (current?.id ?? selected)}
               question={selected === "new" ? null : current}
+              rounds={rounds.data ?? []}
+              fixedRoundId={formRoundId || undefined}
+              defaultPoints={selected === "new" ? draft?.points : undefined}
+              defaultType={gameType === "jeopardy" ? "text" : undefined}
               onSubmit={async (body, image) => {
                 const saved = await saveQuestion.mutateAsync(body);
                 if (image) {
                   await uploadQuestionImage(quizId, saved.id, image);
-                  await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+                  await invalidateContent();
                 }
               }}
-              onDelete={
-                selected !== "new" && current
-                  ? () => removeQuestion.mutateAsync(current.id)
-                  : undefined
-              }
+              onDelete={selected !== "new" && current ? () => removeQuestion.mutateAsync(current.id) : undefined}
               onUploadImage={
                 selected !== "new" && current
                   ? async (file) => {
                       await uploadQuestionImage(quizId, current.id, file);
-                      await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+                      await invalidateContent();
                     }
                   : undefined
               }
@@ -319,7 +466,7 @@ function QuizEditor({ quizId }: { quizId: string }) {
                 selected !== "new" && current
                   ? async () => {
                       await deleteQuestionImage(quizId, current.id);
-                      await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+                      await invalidateContent();
                     }
                   : undefined
               }
