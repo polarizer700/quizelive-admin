@@ -3,10 +3,17 @@ import { Link, useParams } from "@tanstack/react-router";
 import { HelpCircle, Timer } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import QRCode from "qrcode";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { canEditQuizzes, statusLabel, useSessionStore } from "@entities/session";
 import { getQuiz, issueHostToken, quizKeys, updateQuiz } from "@entities/quiz";
+import {
+  formatDeadlineLeft,
+  listQuizModerationFlags,
+  moderationFieldLabel,
+  moderationKeys,
+  type QuizModerationFlag,
+} from "@entities/moderation";
 import {
   createQuestion,
   deleteQuestion,
@@ -81,10 +88,12 @@ function QuizEditor({ quizId }: { quizId: string }) {
   const quiz = useQuery({ queryKey: quizKeys.detail(quizId), queryFn: () => getQuiz(quizId) });
   const rounds = useQuery({ queryKey: roundKeys.list(quizId), queryFn: () => listRounds(quizId) });
   const questions = useQuery({ queryKey: questionKeys.list(quizId), queryFn: () => listQuestions(quizId) });
+  const modFlags = useQuery({ queryKey: moderationKeys.quizFlags(quizId), queryFn: () => listQuizModerationFlags(quizId) });
 
   const invalidateContent = async () => {
     await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
     await queryClient.invalidateQueries({ queryKey: roundKeys.list(quizId) });
+    await queryClient.invalidateQueries({ queryKey: moderationKeys.quizFlags(quizId) });
   };
 
   const saveQuiz = useMutation({
@@ -245,6 +254,20 @@ function QuizEditor({ quizId }: { quizId: string }) {
   };
 
   const own = Boolean(quiz.data && user && (role === "admin" || quiz.data.owner_id === user.id));
+
+  // Ближайший дедлайн по каждому вопросу со стоп-словом — для бейджей в списке.
+  const flaggedDeadlines = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const flag of modFlags.data ?? []) {
+      if (!flag.question_id) continue;
+      const existing = map[flag.question_id];
+      if (!existing || new Date(flag.fix_deadline) < new Date(existing)) {
+        map[flag.question_id] = flag.fix_deadline;
+      }
+    }
+    return map;
+  }, [modFlags.data]);
+
   const forbidden =
     (quiz.error instanceof ApiError && quiz.error.status === 403) || Boolean(quiz.data && user && !own);
   if (forbidden) {
@@ -299,6 +322,8 @@ function QuizEditor({ quizId }: { quizId: string }) {
 
       {actionError ? <Notice>{actionError}</Notice> : null}
       {quiz.isError ? <Notice>{errorMessage(quiz.error, "Игра не найдена")}</Notice> : null}
+
+      <ModerationBanner flags={modFlags.data ?? []} />
 
       {quiz.data && canEdit ? (
         <Panel title="Карточка" delay={180}>
@@ -414,6 +439,7 @@ function QuizEditor({ quizId }: { quizId: string }) {
                   questions={questions.data}
                   selectedId={selected}
                   canEdit={canEdit}
+                  flaggedDeadlines={flaggedDeadlines}
                   onSelect={setChosen}
                   onReorder={(ids) => {
                     const roundId = questions.data[0]?.round_id;
@@ -474,6 +500,36 @@ function QuizEditor({ quizId }: { quizId: string }) {
           </Panel>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+// Баннер с нарушениями модерации: где стоп-слово и сколько осталось на исправление.
+// Минутный тик пересчитывает оставшееся время — страница обычно долго открыта.
+function ModerationBanner({ flags }: { flags: QuizModerationFlag[] }) {
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    if (flags.length === 0) return;
+    const timer = window.setInterval(() => setTick((value) => value + 1), 60_000);
+    return () => window.clearInterval(timer);
+  }, [flags.length]);
+
+  if (flags.length === 0) return null;
+
+  return (
+    <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+      <p className="text-sm font-semibold text-red-700">Модерация нашла стоп-слова — исправьте до дедлайна</p>
+      <ul className="mt-2 flex flex-col gap-1 text-sm text-red-700">
+        {flags.map((flag) => (
+          <li key={flag.id}>
+            «{flag.stop_word}» — {moderationFieldLabel[flag.field]} · {formatDeadlineLeft(flag.fix_deadline)}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-red-600">
+        По истечении дедлайна вопросы со стоп-словами будут скрыты без права правки.
+      </p>
     </div>
   );
 }

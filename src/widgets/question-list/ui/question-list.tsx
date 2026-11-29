@@ -18,8 +18,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 
 import type { Question } from "@entities/question";
+import { formatDeadlineLeft } from "@entities/moderation";
 import { questionTypeLabel } from "@entities/session";
 import { cn } from "@shared/lib/cn";
+import { Badge } from "@shared/ui";
 
 export function QuestionList({
   questions,
@@ -27,12 +29,15 @@ export function QuestionList({
   canEdit,
   onSelect,
   onReorder,
+  flaggedDeadlines,
 }: {
   questions: Question[];
   selectedId: string | null;
   canEdit: boolean;
   onSelect: (id: string) => void;
   onReorder: (ids: string[]) => void;
+  // questionId → ближайший дедлайн на исправление стоп-слова
+  flaggedDeadlines?: Record<string, string>;
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -65,6 +70,7 @@ export function QuestionList({
               selected={question.id === selectedId}
               canEdit={canEdit}
               onSelect={onSelect}
+              flagDeadline={flaggedDeadlines?.[question.id]}
             />
           ))}
         </ul>
@@ -79,12 +85,14 @@ function SortableQuestion({
   selected,
   canEdit,
   onSelect,
+  flagDeadline,
 }: {
   question: Question;
   index: number;
   selected: boolean;
   canEdit: boolean;
   onSelect: (id: string) => void;
+  flagDeadline?: string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: question.id,
@@ -123,6 +131,12 @@ function SortableQuestion({
           {questionTypeLabel[question.type]} · {question.points} б. · {question.time_limit_sec} с
         </span>
       </button>
+      {flagDeadline ? (
+        <span className="flex shrink-0 flex-col items-end gap-0.5" title="В вопросе стоп-слово — исправьте до дедлайна, иначе вопрос скроется">
+          <Badge tone="danger">Стоп-слово</Badge>
+          <span className="text-[10px] text-red-600">{formatDeadlineLeft(flagDeadline)}</span>
+        </span>
+      ) : null}
     </li>
   );
 }

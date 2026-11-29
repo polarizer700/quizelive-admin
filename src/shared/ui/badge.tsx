@@ -8,6 +8,7 @@ const tones = {
   admin: "bg-stone-900 text-stone-50",
   editor: "bg-orange-100 text-orange-700",
   host: "bg-violet-100 text-violet-700",
+  danger: "bg-red-100 text-red-700",
 } as const;
 
 export function Badge({ tone, children }: { tone: keyof typeof tones; children: ReactNode }) {

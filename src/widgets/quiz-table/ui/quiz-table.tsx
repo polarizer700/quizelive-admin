@@ -43,6 +43,9 @@ export function QuizTable({
                 <h3 className="truncate font-semibold text-ink">{quiz.title}</h3>
                 <Badge tone={quiz.status}>{statusLabel[quiz.status]}</Badge>
                 <Badge tone="editor">{gameTypeLabel[quiz.game_type]}</Badge>
+                {(quiz.open_moderation_flags ?? 0) > 0 ? (
+                  <Badge tone="danger">Стоп-слова: {quiz.open_moderation_flags}</Badge>
+                ) : null}
               </div>
               <p className="mt-1 text-xs text-stone-500">Обновлена {formatDateTime(quiz.updated_at)}</p>
               {quiz.description ? (

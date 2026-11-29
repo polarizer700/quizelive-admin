@@ -15,3 +15,20 @@ export const moderationStatusLabel: Record<ModerationFlagStatus, string> = {
   reviewed: "Проверен",
   dismissed: "Ложное",
 };
+
+// Сколько осталось на исправление до скрытия вопроса — для бейджей и таблиц.
+export function formatDeadlineLeft(deadlineIso: string): string {
+  const left = new Date(deadlineIso).getTime() - Date.now();
+  if (left <= 0) return "дедлайн истёк";
+
+  const minutes = Math.floor(left / 60_000);
+  if (minutes < 60) return `осталось ${minutes} мин`;
+
+  const hours = Math.floor(minutes / 60);
+  return `осталось ${hours} ч ${minutes % 60} мин`;
+}
+
+// Дедлайн уже истёк — вопрос вот-вот скроется эскалацией.
+export function isDeadlineExpired(deadlineIso: string): boolean {
+  return new Date(deadlineIso).getTime() <= Date.now();
+}

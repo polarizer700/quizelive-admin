@@ -216,6 +216,25 @@ export interface paths {
         patch: operations["updateQuiz"];
         trace?: never;
     };
+    "/api/v1/quizzes/{quizId}/moderation-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+            };
+            cookie?: never;
+        };
+        /** @description Открытые флаги модерации игры для её владельца — где нарушение и дедлайн на исправление */
+        get: operations["listQuizModerationFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quizzes/{quizId}/host-token": {
         parameters: {
             query?: never;
@@ -423,6 +442,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/moderation/questions/{questionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionId: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Возврат вопроса, скрытого модерацией после истечения 24 часов (обращение в поддержку).
+         *     После возврата игра перепроверяется — неисправленный текст получит новый дедлайн
+         */
+        post: operations["restoreModerationQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -596,6 +637,8 @@ export interface components {
             game_type: components["schemas"]["QuizGameType"];
             /** @description После какого раунда перерыв (только для pub_quiz; 0 — без перерыва) */
             break_after_round: number;
+            /** @description Открытые флаги стоп-слов; заполняется только в списках, больше нуля — публикация заблокирована */
+            open_moderation_flags?: number;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -734,6 +777,38 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             resolved_at?: string;
+            /**
+             * Format: date-time
+             * @description До этого момента владелец может исправить текст; потом вопрос со стоп-словом скрывается
+             */
+            fix_deadline: string;
+            /** @description Вопрос уже скрыт модерацией (дедлайн истёк); вернуть можно через restore */
+            question_hidden: boolean;
+        };
+        /** @description Открытый флаг модерации игры для её владельца */
+        QuizModerationFlag: {
+            /** Format: uuid */
+            id: string;
+            stop_word: string;
+            /**
+             * Format: uuid
+             * @description Заполнен, если нарушение в вопросе/ответе; пустой — нарушение в игре или раунде
+             */
+            question_id?: string;
+            field: components["schemas"]["ModerationField"];
+            /** @description Фрагмент текста, в котором найдено слово */
+            excerpt: string;
+            /**
+             * Format: date-time
+             * @description Дедлайн на исправление: потом вопрос со стоп-словом скрывается без права правки
+             */
+            fix_deadline: string;
+        };
+        RestoredQuestion: {
+            /** Format: uuid */
+            question_id: string;
+            /** Format: uuid */
+            quiz_id: string;
         };
         ModerationFlagList: {
             items: components["schemas"]["ModerationFlag"][];
@@ -1336,6 +1411,31 @@ export interface operations {
             };
         };
     };
+    listQuizModerationFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: components["parameters"]["QuizId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Открытые флаги игры */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizModerationFlag"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     issueHostToken: {
         parameters: {
             query?: never;
@@ -1821,6 +1921,31 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    restoreModerationQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionId: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Вопрос возвращён */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoredQuestion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listNotifications: {

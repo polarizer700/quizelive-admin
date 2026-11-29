@@ -2,9 +2,11 @@ export {
   createStopWord,
   deleteStopWord,
   listModerationFlags,
+  listQuizModerationFlags,
   listStopWords,
   moderationKeys,
   resolveModerationFlag,
+  restoreModerationQuestion,
   runModerationScan,
 } from "./api/moderation";
 export type {
@@ -13,7 +15,9 @@ export type {
   ModerationFlagList,
   ModerationFlagStatus,
   ModerationScanResult,
+  QuizModerationFlag,
+  RestoredQuestion,
   StopWord,
   StopWordList,
 } from "./api/moderation";
-export { moderationFieldLabel, moderationStatusLabel } from "./model/labels";
+export { formatDeadlineLeft, isDeadlineExpired, moderationFieldLabel, moderationStatusLabel } from "./model/labels";

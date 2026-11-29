@@ -1,16 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookX, CheckCheck, Plus, RotateCcw, ScanSearch, ShieldAlert, Trash2 } from "lucide-react";
+import { BookX, CheckCheck, Plus, RotateCcw, ScanSearch, ShieldAlert, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 import {
   createStopWord,
   deleteStopWord,
+  formatDeadlineLeft,
+  isDeadlineExpired,
   listModerationFlags,
   listStopWords,
   moderationFieldLabel,
   moderationKeys,
   moderationStatusLabel,
   resolveModerationFlag,
+  restoreModerationQuestion,
   runModerationScan,
   type ModerationFlagStatus,
 } from "@entities/moderation";
@@ -111,6 +114,15 @@ export function ModerationPage() {
       setScanInfo("");
       setActionError(errorMessage(error, "Не удалось запустить проверку"));
     },
+  });
+
+  const restore = useMutation({
+    mutationFn: (questionId: string) => restoreModerationQuestion(questionId),
+    onSuccess: async () => {
+      setActionError("");
+      await refresh();
+    },
+    onError: (error) => setActionError(errorMessage(error, "Не удалось вернуть вопрос")),
   });
 
   const wordsTotal = words.data?.total ?? 0;
@@ -299,6 +311,7 @@ export function ModerationPage() {
                   <th className="py-2 pr-3">Игра</th>
                   <th className="py-2 pr-3">Фрагмент</th>
                   <th className="py-2 pr-3">Статус</th>
+                  <th className="py-2 pr-3">Исправить до</th>
                   <th className="py-2 pr-3">Действия</th>
                 </tr>
               </thead>
@@ -312,10 +325,34 @@ export function ModerationPage() {
                       <span className="line-clamp-2">{flag.excerpt}</span>
                     </td>
                     <td className="py-2.5 pr-3">
-                      <Badge tone={statusTone[flag.status]}>{moderationStatusLabel[flag.status]}</Badge>
+                      <div className="flex flex-wrap gap-1">
+                        <Badge tone={statusTone[flag.status]}>{moderationStatusLabel[flag.status]}</Badge>
+                        {flag.question_hidden ? <Badge tone="danger">Вопрос скрыт</Badge> : null}
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-3 text-stone-600">
+                      {flag.status === "open" ? (
+                        <span className={isDeadlineExpired(flag.fix_deadline) ? "font-medium text-red-600" : undefined}>
+                          {formatDeadlineLeft(flag.fix_deadline)}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="py-2.5 pr-3">
                       <div className="flex flex-wrap gap-1.5">
+                        {flag.question_hidden && flag.question_id ? (
+                          <Button
+                            tone="ghost"
+                            className="px-2.5 py-1 text-xs"
+                            title="Вернуть вопрос пользователю (обращение в поддержку); дедлайн начнётся заново"
+                            onClick={() => restore.mutate(flag.question_id!)}
+                            disabled={restore.isPending}
+                          >
+                            <Undo2 size={13} />
+                            Вернуть вопрос
+                          </Button>
+                        ) : null}
                         {flag.status !== "reviewed" ? (
                           <Button
                             tone="ghost"

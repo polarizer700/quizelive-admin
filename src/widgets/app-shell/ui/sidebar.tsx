@@ -27,29 +27,36 @@ export function Sidebar({
   const role = useSessionStore((state) => state.user?.role);
   const linkClass = cn(navLinkBaseClass, collapsed && "w-11 justify-center px-0");
 
+  const toggleButton = onToggleCollapse ? (
+    <button
+      type="button"
+      onClick={onToggleCollapse}
+      aria-label={collapsed ? "Развернуть меню" : "Свернуть меню до иконок"}
+      title={collapsed ? "Развернуть меню" : "Свернуть меню до иконок"}
+      className={toggleClass}
+    >
+      {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+    </button>
+  ) : null;
+
   return (
-    <div className={cn("relative flex h-full flex-col py-6", collapsed ? "items-center px-2" : "px-4", className)}>
-      {onToggleCollapse ? (
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          aria-label={collapsed ? "Развернуть меню" : "Свернуть меню до иконок"}
-          title={collapsed ? "Развернуть меню" : "Свернуть меню до иконок"}
-          className={cn(toggleClass, "absolute right-3 top-3 z-10")}
-        >
-          {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-        </button>
-      ) : null}
-      <div className={cn("relative", collapsed ? "text-center" : "px-2")}>
+    <div className={cn("flex h-full flex-col py-6", collapsed ? "items-center px-2" : "px-4", className)}>
+      <div className={cn("flex w-full", collapsed ? "flex-col items-center gap-3" : "items-start justify-between gap-2 px-2")}>
         {collapsed ? (
-          <p className="text-lg font-semibold leading-none tracking-tight text-ink" title="QuizeLive Студия">
-            QL
-          </p>
+          <>
+            {toggleButton}
+            <p className="text-lg font-semibold leading-none tracking-tight text-ink" title="QuizeLive Студия">
+              QL
+            </p>
+          </>
         ) : (
           <>
-            <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">QuizeLive</p>
-            <p className="mt-1 text-xl font-semibold tracking-tight text-ink">Студия</p>
-            <p className="mt-1 text-xs text-stone-500">викторины · квизы · своя игра</p>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">QuizeLive</p>
+              <p className="mt-1 text-xl font-semibold tracking-tight text-ink">Студия</p>
+              <p className="mt-1 text-xs text-stone-500">викторины · квизы · своя игра</p>
+            </div>
+            {toggleButton}
           </>
         )}
       </div>

@@ -9,6 +9,8 @@ export type ModerationFlagList = components["schemas"]["ModerationFlagList"];
 export type ModerationFlagStatus = components["schemas"]["ModerationFlagStatus"];
 export type ModerationField = components["schemas"]["ModerationField"];
 export type ModerationScanResult = components["schemas"]["ModerationScanResult"];
+export type QuizModerationFlag = components["schemas"]["QuizModerationFlag"];
+export type RestoredQuestion = components["schemas"]["RestoredQuestion"];
 
 export const moderationKeys = {
   all: ["moderation"] as const,
@@ -16,6 +18,7 @@ export const moderationKeys = {
     [...moderationKeys.all, "stop-words", query] as const,
   flags: (query: { limit: number; offset: number; status: string }) =>
     [...moderationKeys.all, "flags", query] as const,
+  quizFlags: (quizId: string) => [...moderationKeys.all, "quiz-flags", quizId] as const,
 };
 
 export function listStopWords(query: { limit: number; offset: number; q: string }) {
@@ -58,4 +61,20 @@ export function resolveModerationFlag(flagId: string, status: ModerationFlagStat
 
 export function runModerationScan() {
   return call<ModerationScanResult>(() => api.POST("/api/v1/moderation/scan"));
+}
+
+export function listQuizModerationFlags(quizId: string) {
+  return call<QuizModerationFlag[]>(() =>
+    api.GET("/api/v1/quizzes/{quizId}/moderation-flags", {
+      params: { path: { quizId } },
+    }),
+  );
+}
+
+export function restoreModerationQuestion(questionId: string) {
+  return call<RestoredQuestion>(() =>
+    api.POST("/api/v1/moderation/questions/{questionId}/restore", {
+      params: { path: { questionId } },
+    }),
+  );
 }
