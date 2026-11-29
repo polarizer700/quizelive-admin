@@ -9,6 +9,7 @@ import { ApiError } from "@shared/api";
 import { Button, FieldError, Input, Label, Notice, Select, Textarea } from "@shared/ui";
 
 import { emptyQuestion, questionSchema, type QuestionValues } from "../model/schema";
+import { AudioDropzone } from "./audio-dropzone";
 import { ImageDropzone } from "./image-dropzone";
 
 function toValues(question: Question, fixedRoundId?: string): QuestionValues {
@@ -80,6 +81,8 @@ export function QuestionForm({
   onDelete,
   onUploadImage,
   onDeleteImage,
+  onUploadAudio,
+  onDeleteAudio,
 }: {
   question: Question | null;
   rounds: Round[];
@@ -89,15 +92,20 @@ export function QuestionForm({
   defaultPoints?: number;
   /** Тип по умолчанию для нового вопроса */
   defaultType?: QuestionValues["type"];
-  onSubmit: (body: QuestionInput, image: File | null) => Promise<void>;
+  onSubmit: (body: QuestionInput, image: File | null, audio: File | null) => Promise<void>;
   onDelete?: () => Promise<void>;
   onUploadImage?: (file: File) => Promise<void>;
   onDeleteImage?: () => Promise<void>;
+  onUploadAudio?: (file: File) => Promise<void>;
+  onDeleteAudio?: () => Promise<void>;
 }) {
   const [formError, setFormError] = useState("");
   const [imageBusy, setImageBusy] = useState(false);
+  const [audioBusy, setAudioBusy] = useState(false);
   const [pendingImage, setPendingImage] = useState<File | null>(null);
   const [pendingPreview, setPendingPreview] = useState<string | null>(null);
+  const [pendingAudio, setPendingAudio] = useState<File | null>(null);
+  const [pendingAudioUrl, setPendingAudioUrl] = useState<string | null>(null);
   const form = useForm<QuestionValues>({
     resolver: zodResolver(questionSchema),
     defaultValues: defaults(question, fixedRoundId, defaultPoints, defaultType),
@@ -119,10 +127,17 @@ export function QuestionForm({
     [pendingPreview],
   );
 
+  useEffect(
+    () => () => {
+      if (pendingAudioUrl) URL.revokeObjectURL(pendingAudioUrl);
+    },
+    [pendingAudioUrl],
+  );
+
   async function submit(values: QuestionValues) {
     setFormError("");
     try {
-      await onSubmit(toPayload(values), pendingImage);
+      await onSubmit(toPayload(values), pendingImage, pendingAudio);
     } catch (error) {
       if (error instanceof ApiError) {
         setFormError(error.message);
@@ -219,6 +234,54 @@ export function QuestionForm({
             onClear={() => {
               setPendingImage(null);
               setPendingPreview((current) => {
+                if (current) URL.revokeObjectURL(current);
+                return null;
+              });
+            }}
+          />
+        )}
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label>Музыка <span className="font-normal text-stone-400">(необязательно)</span></Label>
+        {question ? (
+          onUploadAudio ? (
+            <AudioDropzone
+              previewUrl={question.audio_url ?? null}
+              busy={audioBusy}
+              onFile={(file) => {
+                setAudioBusy(true);
+                void onUploadAudio(file)
+                  .catch((error) => setFormError(error instanceof Error ? error.message : "Не удалось загрузить аудио"))
+                  .finally(() => setAudioBusy(false));
+              }}
+              onClear={
+                question.audio_url && onDeleteAudio
+                  ? () => {
+                      setAudioBusy(true);
+                      void onDeleteAudio()
+                        .catch((error) => setFormError(error instanceof Error ? error.message : "Не удалось удалить аудио"))
+                        .finally(() => setAudioBusy(false));
+                    }
+                  : undefined
+              }
+            />
+          ) : question.audio_url ? (
+            <audio controls preload="metadata" src={question.audio_url} className="w-full" />
+          ) : null
+        ) : (
+          <AudioDropzone
+            previewUrl={pendingAudioUrl}
+            busy={form.formState.isSubmitting}
+            onFile={(file) => {
+              setPendingAudio(file);
+              setPendingAudioUrl((current) => {
+                if (current) URL.revokeObjectURL(current);
+                return URL.createObjectURL(file);
+              });
+            }}
+            onClear={() => {
+              setPendingAudio(null);
+              setPendingAudioUrl((current) => {
                 if (current) URL.revokeObjectURL(current);
                 return null;
               });

@@ -758,6 +758,7 @@ export interface components {
             time_limit_sec: number;
             points: number;
             image_url?: string;
+            audio_url?: string;
             options: components["schemas"]["AnswerOption"][];
             text_answers: string[];
         };

@@ -17,11 +17,13 @@ import {
 import {
   createQuestion,
   deleteQuestion,
+  deleteQuestionAudio,
   deleteQuestionImage,
   listQuestions,
   questionKeys,
   reorderQuestions,
   updateQuestion,
+  uploadQuestionAudio,
   uploadQuestionImage,
   type Question,
   type QuestionInput,
@@ -472,10 +474,15 @@ function QuizEditor({ quizId }: { quizId: string }) {
               fixedRoundId={formRoundId || undefined}
               defaultPoints={selected === "new" ? draft?.points : undefined}
               defaultType={gameType === "jeopardy" ? "text" : undefined}
-              onSubmit={async (body, image) => {
+              onSubmit={async (body, image, audio) => {
                 const saved = await saveQuestion.mutateAsync(body);
                 if (image) {
                   await uploadQuestionImage(quizId, saved.id, image);
+                }
+                if (audio) {
+                  await uploadQuestionAudio(quizId, saved.id, audio);
+                }
+                if (image || audio) {
                   await invalidateContent();
                 }
               }}
@@ -492,6 +499,22 @@ function QuizEditor({ quizId }: { quizId: string }) {
                 selected !== "new" && current
                   ? async () => {
                       await deleteQuestionImage(quizId, current.id);
+                      await invalidateContent();
+                    }
+                  : undefined
+              }
+              onUploadAudio={
+                selected !== "new" && current
+                  ? async (file) => {
+                      await uploadQuestionAudio(quizId, current.id, file);
+                      await invalidateContent();
+                    }
+                  : undefined
+              }
+              onDeleteAudio={
+                selected !== "new" && current
+                  ? async () => {
+                      await deleteQuestionAudio(quizId, current.id);
                       await invalidateContent();
                     }
                   : undefined
