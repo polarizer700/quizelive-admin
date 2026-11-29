@@ -1,10 +1,14 @@
+import { registrationVisitId } from "@shared/analytics/attribution";
 import { api, bindSession, call } from "@shared/api";
 
 import { hasSessionHint, useSessionStore } from "../model/store";
 import type { User } from "../model/types";
 
 export async function register(body: { email: string; password: string }) {
-  await call(() => api.POST("/api/v1/auth/register", { body }), { auth: false });
+  const visitId = registrationVisitId();
+  await call(() => api.POST("/api/v1/auth/register", { body: { ...body, ...(visitId ? { visit_id: visitId } : {}) } }), {
+    auth: false,
+  });
 }
 
 export async function forgotPassword(email: string) {
