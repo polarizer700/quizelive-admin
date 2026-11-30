@@ -5,7 +5,7 @@ import { canEditQuizzes, useSessionStore } from "@entities/session";
 import { deleteQuiz, listQuizzes, quizKeys, type Quiz } from "@entities/quiz";
 import { QuizTable } from "@widgets/quiz-table";
 import { errorMessage } from "@shared/api";
-import { Button, Notice } from "@shared/ui";
+import { Button, Notice, useConfirm } from "@shared/ui";
 
 import { useDebouncedValue, useQuizFilters } from "../model/filters";
 import { QuizFilters } from "./quiz-filters";
@@ -19,6 +19,7 @@ export function QuizzesMinePage() {
   const filters = useQuizFilters(true);
   const [actionError, setActionError] = useState("");
   const queryClient = useQueryClient();
+  const { confirm, ConfirmModal } = useConfirm();
 
   const search = useDebouncedValue(filters.q.trim());
 
@@ -61,9 +62,13 @@ export function QuizzesMinePage() {
             currentUserId={user?.id ?? ""}
             currentUserRole={user?.role}
             canEdit={canEdit}
-            onDelete={(quiz) => {
-              if (window.confirm(`Удалить «${quiz.title}»?`)) remove.mutate(quiz);
-            }}
+            onDelete={(quiz) =>
+              confirm({
+                title: `Удалить «${quiz.title}»?`,
+                description: "Игра и все её вопросы будут удалены безвозвратно.",
+                onConfirm: () => remove.mutate(quiz),
+              })
+            }
           />
         ) : null}
       </section>
@@ -83,6 +88,7 @@ export function QuizzesMinePage() {
           </div>
         </div>
       ) : null}
+      <ConfirmModal />
     </>
   );
 }

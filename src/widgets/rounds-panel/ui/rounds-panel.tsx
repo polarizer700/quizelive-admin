@@ -10,7 +10,7 @@ import {
   type RoundMechanic,
 } from "@entities/round";
 import { cn } from "@shared/lib/cn";
-import { Button, Input, Select } from "@shared/ui";
+import { Button, Input, Select, useConfirm } from "@shared/ui";
 import { QuestionList } from "@widgets/question-list";
 
 export function RoundsPanel({
@@ -42,6 +42,7 @@ export function RoundsPanel({
 }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
+  const { confirm, ConfirmModal } = useConfirm();
 
   const mechanics = mechanicsForGameType(gameType);
 
@@ -106,13 +107,16 @@ export function RoundsPanel({
                   <Button
                     tone="ghost"
                     aria-label="Удалить раунд"
-                    onClick={() => {
-                      const message =
-                        round.questions_count > 0
-                          ? `Удалить раунд «${round.title}» и ${round.questions_count} вопросов в нём?`
-                          : `Удалить раунд «${round.title}»?`;
-                      if (window.confirm(message)) onDeleteRound(round.id);
-                    }}
+                    onClick={() =>
+                      confirm({
+                        title: `Удалить раунд «${round.title}»?`,
+                        description:
+                          round.questions_count > 0
+                            ? `Раунд и ${round.questions_count} вопросов в нём будут удалены безвозвратно.`
+                            : "Раунд будет удалён безвозвратно.",
+                        onConfirm: () => onDeleteRound(round.id),
+                      })
+                    }
                   >
                     <Trash2 size={14} />
                   </Button>
@@ -160,6 +164,7 @@ export function RoundsPanel({
       ) : null}
 
       {rounds.length === 0 && !canEdit ? <p className="text-sm text-stone-500">В игре ещё нет раундов.</p> : null}
+      <ConfirmModal />
     </div>
   );
 }

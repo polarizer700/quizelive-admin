@@ -1,13 +1,11 @@
-import { Check, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import type { Question } from "@entities/question";
-import type { Round } from "@entities/round";
+import type { Round, RoundConfig, RoundInput } from "@entities/round";
+import { roundLadder } from "@entities/round";
 import { cn } from "@shared/lib/cn";
-import { Button, Input } from "@shared/ui";
-
-// Стандартная лесенка номиналов, как на экране зала.
-const DEFAULT_LADDER = [100, 200, 300, 400, 500];
+import { Button, Input, useConfirm } from "@shared/ui";
 
 export function JeopardyBoard({
   rounds,
@@ -16,6 +14,7 @@ export function JeopardyBoard({
   canEdit,
   onSelectCell,
   onCreateRound,
+  onUpdateRound,
   onDeleteRound,
 }: {
   rounds: Round[];
@@ -25,19 +24,53 @@ export function JeopardyBoard({
   /** Клик по ячейке: вопрос может отсутствовать — тогда создаём новый */
   onSelectCell: (roundId: string, questionId: string | null, points: number) => void;
   onCreateRound: (title: string) => void;
+  onUpdateRound: (roundId: string, input: RoundInput) => void;
   onDeleteRound: (roundId: string) => void;
 }) {
   const [newTitle, setNewTitle] = useState("");
+  const [editingLadder, setEditingLadder] = useState(false);
+  const { confirm, ConfirmModal } = useConfirm();
 
-  const ladder = Array.from(new Set([...DEFAULT_LADDER, ...questions.map((question) => question.points)])).sort(
-    (a, b) => a - b,
+  const baseLadder = useMemo(() => {
+    const first = rounds[0];
+    return roundLadder(first?.config as RoundConfig | undefined);
+  }, [rounds]);
+
+  const ladder = useMemo(
+    () => Array.from(new Set([...baseLadder, ...questions.map((question) => question.points)])).sort((a, b) => a - b),
+    [baseLadder, questions],
   );
 
   const cellOf = (roundId: string, points: number) =>
     questions.find((question) => question.round_id === roundId && question.points === points) ?? null;
 
+  function applyLadder(values: number[]) {
+    const sorted = Array.from(new Set(values.filter((value) => value > 0))).sort((a, b) => a - b);
+    const config: RoundConfig = { ladder: sorted };
+    for (const round of rounds) {
+      onUpdateRound(round.id, { title: round.title, mechanic: round.mechanic as RoundInput["mechanic"], config });
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      {canEdit ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white px-3 py-2">
+          <div className="text-sm">
+            <span className="font-medium text-ink">Сетка: </span>
+            <span className="text-stone-600">{ladder.join(" · ")}</span>
+          </div>
+          <Button tone="ghost" onClick={() => setEditingLadder((value) => !value)}>
+            <Pencil size={14} />
+            {editingLadder ? "Закрыть" : "Изменить"}
+          </Button>
+        </div>
+      ) : null}
+
+      {editingLadder ? (
+        <LadderEditor values={ladder} onSave={applyLadder} onCancel={() => setEditingLadder(false)} />
+      ) : null}
+
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-1">
           <thead>
@@ -56,11 +89,14 @@ export function JeopardyBoard({
                         aria-label={`Удалить категорию ${round.title}`}
                         onClick={() => {
                           const count = questions.filter((question) => question.round_id === round.id).length;
-                          const message =
-                            count > 0
-                              ? `Удалить категорию «${round.title}» и ${count} вопросов в ней?`
-                              : `Удалить категорию «${round.title}»?`;
-                          if (window.confirm(message)) onDeleteRound(round.id);
+                          confirm({
+                            title: `Удалить категорию «${round.title}»?`,
+                            description:
+                              count > 0
+                                ? `Категория и ${count} вопросов в ней будут удалены безвозвратно.`
+                                : "Категория будет удалена безвозвратно.",
+                            onConfirm: () => onDeleteRound(round.id),
+                          });
                         }}
                       >
                         <Trash2 size={14} />
@@ -140,9 +176,64 @@ export function JeopardyBoard({
       </div>
       {rounds.length === 0 ? (
         <p className="text-sm text-stone-500">
-          Добавьте первую категорию — она станет колонкой на доске зала, а вопросы внутри неё — ячейками 100–500.
+          Добавьте первую категорию — она станет колонкой на доске зала, а вопросы внутри неё — ячейками сетки.
         </p>
       ) : null}
+      <ConfirmModal />
+    </div>
+  );
+}
+
+function LadderEditor({
+  values,
+  onSave,
+  onCancel,
+}: {
+  values: number[];
+  onSave: (values: number[]) => void;
+  onCancel: () => void;
+}) {
+  const [items, setItems] = useState<number[]>(values);
+
+  function update(index: number, raw: string) {
+    const value = Number(raw);
+    setItems((current) => current.map((item, itemIndex) => (itemIndex === index ? (Number.isNaN(value) ? 0 : value) : item)));
+  }
+
+  return (
+    <div className="rounded-xl border border-stone-200 bg-white p-4">
+      <p className="mb-3 text-sm font-medium text-ink">Номиналы ячеек</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {items.map((value, index) => (
+          <div key={index} className="flex items-center gap-1">
+            <Input
+              type="number"
+              min={1}
+              value={value || ""}
+              onChange={(event) => update(index, event.target.value)}
+              className="w-24"
+            />
+            <Button
+              tone="ghost"
+              aria-label="Удалить номинал"
+              disabled={items.length <= 1}
+              onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+            >
+              <X size={14} />
+            </Button>
+          </div>
+        ))}
+        <Button tone="ghost" onClick={() => setItems((current) => [...current, 0])}>
+          <Plus size={14} />
+          Номинал
+        </Button>
+      </div>
+      <div className="mt-4 flex gap-2">
+        <Button onClick={() => onSave(items)}>Сохранить сетку</Button>
+        <Button tone="ghost" onClick={onCancel}>
+          Отмена
+        </Button>
+      </div>
     </div>
   );
 }

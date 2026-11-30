@@ -574,10 +574,18 @@ export interface components {
             mechanic: components["schemas"]["RoundMechanic"];
             /** Format: int64 */
             questions_count: number;
+            /** @description Произвольный JSON-конфиг раунда. Для своей игры здесь хранится сетка номиналов. */
+            config: {
+                [key: string]: unknown;
+            };
         };
         RoundInput: {
             title: string;
             mechanic: components["schemas"]["RoundMechanic"];
+            /** @description Произвольный JSON-конфиг раунда. Для своей игры здесь сетка номиналов. */
+            config?: {
+                [key: string]: unknown;
+            };
         };
         ReorderRoundsRequest: {
             round_ids: string[];

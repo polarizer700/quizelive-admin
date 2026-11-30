@@ -33,6 +33,18 @@ export function defaultMechanic(gameType: string): RoundMechanic {
   return gameType === "jeopardy" ? "board_column" : "standard";
 }
 
+export type RoundConfig = { ladder?: number[] };
+
+const DEFAULT_LADDER = [100, 200, 300, 400, 500];
+
+export function roundLadder(config?: RoundConfig | null): number[] {
+  const ladder = config?.ladder;
+  if (Array.isArray(ladder) && ladder.length > 0 && ladder.every((value) => typeof value === "number" && value > 0)) {
+    return [...ladder].sort((a, b) => a - b);
+  }
+  return [...DEFAULT_LADDER];
+}
+
 export function listRounds(quizId: string) {
   return call<Round[]>(() =>
     api.GET("/api/v1/quizzes/{quizId}/rounds", {

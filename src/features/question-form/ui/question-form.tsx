@@ -6,7 +6,7 @@ import type { Question, QuestionInput } from "@entities/question";
 import type { Round } from "@entities/round";
 import { questionTypeLabel } from "@entities/session";
 import { ApiError } from "@shared/api";
-import { Button, FieldError, Input, Label, Notice, Select, Textarea } from "@shared/ui";
+import { Button, FieldError, Input, Label, Notice, Select, Textarea, useConfirm } from "@shared/ui";
 
 import { emptyQuestion, questionSchema, type QuestionValues } from "../model/schema";
 import { AudioDropzone } from "./audio-dropzone";
@@ -106,6 +106,7 @@ export function QuestionForm({
   const [pendingPreview, setPendingPreview] = useState<string | null>(null);
   const [pendingAudio, setPendingAudio] = useState<File | null>(null);
   const [pendingAudioUrl, setPendingAudioUrl] = useState<string | null>(null);
+  const { confirm, ConfirmModal } = useConfirm();
   const form = useForm<QuestionValues>({
     resolver: zodResolver(questionSchema),
     defaultValues: defaults(question, fixedRoundId, defaultPoints, defaultType),
@@ -401,14 +402,19 @@ export function QuestionForm({
         {onDelete ? (
           <Button
             tone="danger"
-            onClick={() => {
-              if (window.confirm("Удалить вопрос?")) void onDelete();
-            }}
+            onClick={() =>
+              confirm({
+                title: "Удалить вопрос?",
+                description: "Вопрос исчезнет из игры безвозвратно.",
+                onConfirm: onDelete,
+              })
+            }
           >
             Удалить
           </Button>
         ) : null}
       </div>
+      <ConfirmModal />
     </form>
   );
 }

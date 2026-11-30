@@ -46,7 +46,7 @@ import { QuestionList } from "@widgets/question-list";
 import { RoundsPanel } from "@widgets/rounds-panel";
 import { ApiError, errorMessage } from "@shared/api";
 import { tvDeepLink } from "@shared/config/play";
-import { Badge, Button, Notice, Panel, StatCard, TrendArea } from "@shared/ui";
+import { Badge, Button, Notice, Panel, StatCard, Tabs, TrendArea } from "@shared/ui";
 
 export function QuizEditorPage() {
   const { quizId } = useParams({ strict: false });
@@ -78,6 +78,8 @@ function ForbiddenScreen() {
 /** Контекст нового вопроса: в каком раунде и с каким номиналом создаём */
 type DraftContext = { roundId: string; points?: number };
 
+type Tab = "info" | "settings" | "content";
+
 function QuizEditor({ quizId }: { quizId: string }) {
   const user = useSessionStore((state) => state.user);
   const role = user?.role;
@@ -86,11 +88,15 @@ function QuizEditor({ quizId }: { quizId: string }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftContext | null>(null);
   const [actionError, setActionError] = useState("");
+  const [tab, setTab] = useState<Tab>("info");
 
   const quiz = useQuery({ queryKey: quizKeys.detail(quizId), queryFn: () => getQuiz(quizId) });
   const rounds = useQuery({ queryKey: roundKeys.list(quizId), queryFn: () => listRounds(quizId) });
   const questions = useQuery({ queryKey: questionKeys.list(quizId), queryFn: () => listQuestions(quizId) });
-  const modFlags = useQuery({ queryKey: moderationKeys.quizFlags(quizId), queryFn: () => listQuizModerationFlags(quizId) });
+  const modFlags = useQuery({
+    queryKey: moderationKeys.quizFlags(quizId),
+    queryFn: () => listQuizModerationFlags(quizId),
+  });
 
   const invalidateContent = async () => {
     await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
@@ -98,13 +104,15 @@ function QuizEditor({ quizId }: { quizId: string }) {
     await queryClient.invalidateQueries({ queryKey: moderationKeys.quizFlags(quizId) });
   };
 
+  const hasQuestions = (questions.data?.length ?? 0) > 0;
+
   const saveQuiz = useMutation({
     mutationFn: (values: QuizValues) =>
       updateQuiz(quizId, {
         title: values.title.trim(),
         description: values.description.trim(),
         status: values.status,
-        game_type: values.game_type,
+        ...(hasQuestions ? {} : { game_type: values.game_type }),
         break_after_round: values.break_after_round,
       }),
     onSuccess: async () => {
@@ -237,7 +245,6 @@ function QuizEditor({ quizId }: { quizId: string }) {
     return { count: list.length, points, avgTime, trend };
   }, [questions.data]);
 
-  // Новый вопрос всегда создаётся внутри раунда: если раунда нет — создаём дефолтный.
   const startNewQuestion = async (roundId?: string, points?: number) => {
     let target = roundId ?? rounds.data?.[0]?.id ?? "";
     if (!target && quiz.data) {
@@ -248,16 +255,16 @@ function QuizEditor({ quizId }: { quizId: string }) {
         });
         target = round.id;
       } catch {
-        return; // ошибку покажет saveRound через actionError
+        return;
       }
     }
     setDraft({ roundId: target, points });
     setChosen("new");
+    setTab("content");
   };
 
   const own = Boolean(quiz.data && user && (role === "admin" || quiz.data.owner_id === user.id));
 
-  // Ближайший дедлайн по каждому вопросу со стоп-словом — для бейджей в списке.
   const flaggedDeadlines = useMemo(() => {
     const map: Record<string, string> = {};
     for (const flag of modFlags.data ?? []) {
@@ -279,6 +286,12 @@ function QuizEditor({ quizId }: { quizId: string }) {
   const formRoundId = selected === "new" ? (draft?.roundId ?? "") : (current?.round_id ?? "");
   const formRound = rounds.data?.find((round) => round.id === formRoundId) ?? null;
 
+  const tabOptions = [
+    { value: "info", label: "Инфо" },
+    { value: "settings", label: "Карточка" },
+    { value: "content", label: gameType === "jeopardy" ? "Доска" : gameType === "pub_quiz" ? "Раунды" : "Вопросы" },
+  ];
+
   return (
     <div className="flex w-full flex-col gap-6">
       <motion.div
@@ -290,14 +303,116 @@ function QuizEditor({ quizId }: { quizId: string }) {
           ← К играм
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
-            {quiz.data?.title ?? "Игра"}
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{quiz.data?.title ?? "Игра"}</h1>
           {quiz.data ? <Badge tone={quiz.data.status}>{statusLabel[quiz.data.status]}</Badge> : null}
         </div>
         <p className="mt-2 max-w-2xl text-sm text-stone-500">Карточка, вопросы и запуск экрана для зала.</p>
       </motion.div>
 
+      <Tabs value={tab} onChange={(value) => setTab(value as Tab)} options={tabOptions} />
+
+      {actionError ? <Notice>{actionError}</Notice> : null}
+      {quiz.isError ? <Notice>{errorMessage(quiz.error, "Игра не найдена")}</Notice> : null}
+
+      {tab === "info" ? (
+        <InfoTab
+          quiz={quiz.data}
+          questionStats={questionStats}
+          modFlags={modFlags.data ?? []}
+          screenURL={screenURL}
+          screenQR={screenQR}
+          openScreen={openScreen}
+        />
+      ) : null}
+
+      {tab === "settings" && quiz.data && canEdit ? (
+        <SettingsTab
+          quiz={quiz.data}
+          hasQuestions={hasQuestions}
+          onSubmit={async (values) => {
+            await saveQuiz.mutateAsync(values);
+          }}
+        />
+      ) : null}
+
+      {tab === "settings" && quiz.data && !canEdit ? (
+        <Panel title="Карточка">
+          <p className="whitespace-pre-wrap text-sm text-stone-700">{quiz.data.description || "Без описания"}</p>
+        </Panel>
+      ) : null}
+
+      {tab === "content" && quiz.data ? (
+        <ContentTab
+          gameType={gameType}
+          rounds={rounds.data ?? []}
+          questions={questions.data ?? []}
+          selectedId={selected}
+          canEdit={canEdit}
+          flaggedDeadlines={flaggedDeadlines}
+          formRound={formRound}
+          draft={draft}
+          current={current}
+          onSelect={setChosen}
+          onStartNewQuestion={startNewQuestion}
+          onReorderQuestions={(roundId, ids) => reorder.mutate({ roundId, ids })}
+          onCreateRound={(input) => saveRound.mutate({ roundId: null, input })}
+          onUpdateRound={(roundId, input) => saveRound.mutate({ roundId, input })}
+          onDeleteRound={(roundId) => removeRound.mutate(roundId)}
+          onReorderRounds={(ids) => reorderRoundsM.mutate(ids)}
+          onSaveQuestion={async (body, image, audio) => {
+            const saved = await saveQuestion.mutateAsync(body);
+            if (image) {
+              await uploadQuestionImage(quizId, saved.id, image);
+            }
+            if (audio) {
+              await uploadQuestionAudio(quizId, saved.id, audio);
+            }
+            if (image || audio) {
+              await invalidateContent();
+            }
+          }}
+          onDeleteQuestion={(questionId) => removeQuestion.mutateAsync(questionId)}
+          onUploadImage={async (questionId, file) => {
+            await uploadQuestionImage(quizId, questionId, file);
+            await invalidateContent();
+          }}
+          onDeleteImage={async (questionId) => {
+            await deleteQuestionImage(quizId, questionId);
+            await invalidateContent();
+          }}
+          onUploadAudio={async (questionId, file) => {
+            await uploadQuestionAudio(quizId, questionId, file);
+            await invalidateContent();
+          }}
+          onDeleteAudio={async (questionId) => {
+            await deleteQuestionAudio(quizId, questionId);
+            await invalidateContent();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function InfoTab({
+  quiz,
+  questionStats,
+  modFlags,
+  screenURL,
+  screenQR,
+  openScreen,
+}: {
+  quiz?: { title: string; description: string; status: string; game_type: string };
+  questionStats: { count: number; points: number; avgTime: number; trend: { label: string; value: number; secondary: number }[] };
+  modFlags: QuizModerationFlag[];
+  screenURL: string;
+  screenQR: string;
+  openScreen: { isPending: boolean; isError: boolean; error: Error | null; mutate: () => void };
+}) {
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <div className="flex flex-col gap-6">
       <div className="grid gap-4 md:grid-cols-2">
         <StatCard
           label="Вопросы"
@@ -322,213 +437,265 @@ function QuizEditor({ quizId }: { quizId: string }) {
         </Panel>
       ) : null}
 
-      {actionError ? <Notice>{actionError}</Notice> : null}
-      {quiz.isError ? <Notice>{errorMessage(quiz.error, "Игра не найдена")}</Notice> : null}
+      <ModerationBanner flags={modFlags} />
 
-      <ModerationBanner flags={modFlags.data ?? []} />
-
-      {quiz.data && canEdit ? (
-        <Panel title="Карточка" delay={180}>
-          <QuizForm
-            key={`${quiz.data.id}-${quiz.data.updated_at}`}
-            includeStatus
-            submitLabel="Сохранить"
-            initial={quiz.data}
-            onSubmit={async (values) => {
-              await saveQuiz.mutateAsync(values);
-            }}
-          />
+      {quiz ? (
+        <Panel title="Описание" delay={180}>
+          <p className="whitespace-pre-wrap text-sm text-stone-700">{quiz.description || "Без описания"}</p>
         </Panel>
       ) : null}
 
-      {quiz.data && !canEdit ? (
-        <Panel title="Карточка" delay={180}>
-          <p className="whitespace-pre-wrap text-sm text-stone-700">{quiz.data.description || "Без описания"}</p>
-        </Panel>
-      ) : null}
-
-      {quiz.data?.status === "published" ? (
-        <Panel title="Эфир" delay={200}>
-          <p className="mb-3 text-sm text-stone-600">
-            Откроет экран зала в новой вкладке. Для Smart TV отсканируйте QR той же ссылкой — вводить токен не нужно.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button tone="signal" disabled={openScreen.isPending} onClick={() => openScreen.mutate()}>
-              {openScreen.isPending ? "Открываем…" : "Открыть экран"}
-            </Button>
-            {screenURL ? (
-              <Button tone="ghost" onClick={() => void navigator.clipboard.writeText(screenURL)}>
-                Копировать ссылку
+      {quiz?.status === "published" ? (
+        <motion.div initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+          <Panel title="Эфир">
+            <p className="mb-3 text-sm text-stone-600">
+              Откроет экран зала в новой вкладке. Для Smart TV отсканируйте QR той же ссылкой — вводить токен не нужно.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button tone="signal" disabled={openScreen.isPending} onClick={() => openScreen.mutate()}>
+                {openScreen.isPending ? "Открываем…" : "Открыть экран"}
               </Button>
-            ) : null}
-          </div>
-          {openScreen.isError ? (
-            <div className="mt-3">
-              <Notice>{errorMessage(openScreen.error)}</Notice>
-            </div>
-          ) : null}
-          {screenQR ? (
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start">
-              <img
-                alt="QR для открытия экрана на телевизоре"
-                className="h-40 w-40 rounded-xl border border-stone-200 bg-white p-2"
-                src={screenQR}
-              />
-              <div className="min-w-0">
-                <p className="text-xs font-medium uppercase tracking-wider text-orange-600">Для телевизора</p>
-                <p className="mt-1 break-all text-sm text-stone-600">{screenURL}</p>
-              </div>
-            </div>
-          ) : null}
-        </Panel>
-      ) : null}
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {quiz.data ? (
-          <Panel
-            title={gameType === "jeopardy" ? "Доска" : gameType === "pub_quiz" ? "Раунды" : "Вопросы"}
-            delay={240}
-            action={
-              canEdit && gameType === "quiz" ? (
-                <Button tone="ghost" onClick={() => void startNewQuestion()}>
-                  Новый вопрос
+              {screenURL ? (
+                <Button tone="ghost" onClick={() => void navigator.clipboard.writeText(screenURL)}>
+                  Копировать ссылку
                 </Button>
-              ) : null
-            }
-          >
-            {rounds.isLoading || questions.isLoading ? <p className="text-sm text-stone-500">Загрузка…</p> : null}
-            {rounds.isError ? <Notice>{errorMessage(rounds.error, "Не удалось загрузить раунды")}</Notice> : null}
-            {questions.isError ? <Notice>{errorMessage(questions.error, "Не удалось загрузить вопросы")}</Notice> : null}
-
-            {rounds.data && questions.data && gameType === "jeopardy" ? (
-              <JeopardyBoard
-                rounds={rounds.data}
-                questions={questions.data}
-                selectedId={selected}
-                canEdit={canEdit}
-                onSelectCell={(roundId, questionId, points) => {
-                  if (questionId) {
-                    setChosen(questionId);
-                  } else if (canEdit) {
-                    void startNewQuestion(roundId, points);
-                  }
-                }}
-                onCreateRound={(title) => saveRound.mutate({ roundId: null, input: { title, mechanic: "board_column" } })}
-                onDeleteRound={(roundId) => removeRound.mutate(roundId)}
-              />
+              ) : null}
+            </div>
+            {openScreen.isError ? (
+              <div className="mt-3">
+                <Notice>{errorMessage(openScreen.error)}</Notice>
+              </div>
             ) : null}
-
-            {rounds.data && questions.data && gameType === "pub_quiz" ? (
-              <RoundsPanel
-                rounds={rounds.data}
-                questions={questions.data}
-                gameType={gameType}
-                selectedId={selected}
-                canEdit={canEdit}
-                onSelectQuestion={setChosen}
-                onNewQuestion={(roundId) => void startNewQuestion(roundId)}
-                onReorderQuestions={(roundId, ids) => reorder.mutate({ roundId, ids })}
-                onCreateRound={(input) => saveRound.mutate({ roundId: null, input })}
-                onUpdateRound={(roundId, input) => saveRound.mutate({ roundId, input })}
-                onDeleteRound={(roundId) => removeRound.mutate(roundId)}
-                onReorderRounds={(ids) => reorderRoundsM.mutate(ids)}
-              />
-            ) : null}
-
-            {questions.data && gameType === "quiz" ? (
-              <>
-                <QuestionList
-                  questions={questions.data}
-                  selectedId={selected}
-                  canEdit={canEdit}
-                  flaggedDeadlines={flaggedDeadlines}
-                  onSelect={setChosen}
-                  onReorder={(ids) => {
-                    const roundId = questions.data[0]?.round_id;
-                    if (roundId) reorder.mutate({ roundId, ids });
-                  }}
+            {screenQR ? (
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start">
+                <img
+                  alt="QR для открытия экрана на телевизоре"
+                  className="h-40 w-40 rounded-xl border border-stone-200 bg-white p-2"
+                  src={screenQR}
                 />
-                {rounds.data && rounds.data.length > 1 ? (
-                  <p className="mt-3 text-xs text-stone-500">
-                    В игре несколько раундов — порядок меняется внутри каждого раунда отдельно.
-                  </p>
-                ) : null}
-              </>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wider text-orange-600">Для телевизора</p>
+                  <p className="mt-1 break-all text-sm text-stone-600">{screenURL}</p>
+                </div>
+              </div>
             ) : null}
           </Panel>
-        ) : null}
+        </motion.div>
+      ) : null}
+    </div>
+  );
+}
 
-        {canEdit && selected ? (
+function SettingsTab({
+  quiz,
+  hasQuestions,
+  onSubmit,
+}: {
+  quiz: { id: string; updated_at: string } & Partial<QuizValues>;
+  hasQuestions: boolean;
+  onSubmit: (values: QuizValues) => Promise<void>;
+}) {
+  return (
+    <Panel title="Карточка игры">
+      <QuizForm
+        key={`${quiz.id}-${quiz.updated_at}`}
+        includeStatus
+        gameTypeReadOnly={hasQuestions}
+        submitLabel="Сохранить"
+        initial={quiz}
+        onSubmit={onSubmit}
+      />
+    </Panel>
+  );
+}
+
+function ContentTab({
+  gameType,
+  rounds,
+  questions,
+  selectedId,
+  canEdit,
+  flaggedDeadlines,
+  formRound,
+  draft,
+  current,
+  onSelect,
+  onStartNewQuestion,
+  onReorderQuestions,
+  onCreateRound,
+  onUpdateRound,
+  onDeleteRound,
+  onReorderRounds,
+  onSaveQuestion,
+  onDeleteQuestion,
+  onUploadImage,
+  onDeleteImage,
+  onUploadAudio,
+  onDeleteAudio,
+}: {
+  gameType: string;
+  rounds: Round[];
+  questions: Question[];
+  selectedId: string | null;
+  canEdit: boolean;
+  flaggedDeadlines: Record<string, string>;
+  formRound: Round | null;
+  draft: DraftContext | null;
+  current: Question | null;
+  onSelect: (id: string) => void;
+  onStartNewQuestion: (roundId?: string, points?: number) => Promise<void>;
+  onReorderQuestions: (roundId: string, ids: string[]) => void;
+  onCreateRound: (input: RoundInput) => void;
+  onUpdateRound: (roundId: string, input: RoundInput) => void;
+  onDeleteRound: (roundId: string) => void;
+  onReorderRounds: (ids: string[]) => void;
+  onSaveQuestion: (body: QuestionInput, image: File | null, audio: File | null) => Promise<void>;
+  onDeleteQuestion: (questionId: string) => Promise<void>;
+  onUploadImage: (questionId: string, file: File) => Promise<void>;
+  onDeleteImage: (questionId: string) => Promise<void>;
+  onUploadAudio: (questionId: string, file: File) => Promise<void>;
+  onDeleteAudio: (questionId: string) => Promise<void>;
+}) {
+  const reduceMotion = useReducedMotion();
+  const formRoundId = selectedId === "new" ? (draft?.roundId ?? "") : (current?.round_id ?? "");
+
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <motion.div
+        className="lg:sticky lg:top-6"
+        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <Panel
+          title={gameType === "jeopardy" ? "Доска" : gameType === "pub_quiz" ? "Раунды" : "Вопросы"}
+          action={
+            canEdit && gameType === "quiz" ? (
+              <Button tone="ghost" onClick={() => void onStartNewQuestion()}>
+                Новый вопрос
+              </Button>
+            ) : null
+          }
+        >
+          {rounds.length === 0 && questions.length === 0 ? (
+            <p className="text-sm text-stone-500">В игре ещё нет вопросов.</p>
+          ) : null}
+
+          {gameType === "jeopardy" ? (
+            <JeopardyBoard
+              rounds={rounds}
+              questions={questions}
+              selectedId={selectedId}
+              canEdit={canEdit}
+              onSelectCell={(roundId, questionId, points) => {
+                if (questionId) {
+                  onSelect(questionId);
+                } else if (canEdit) {
+                  void onStartNewQuestion(roundId, points);
+                }
+              }}
+              onCreateRound={(title) => onCreateRound({ title, mechanic: "board_column" })}
+              onUpdateRound={onUpdateRound}
+              onDeleteRound={onDeleteRound}
+            />
+          ) : null}
+
+          {gameType === "pub_quiz" ? (
+            <RoundsPanel
+              rounds={rounds}
+              questions={questions}
+              gameType={gameType}
+              selectedId={selectedId}
+              canEdit={canEdit}
+              onSelectQuestion={onSelect}
+              onNewQuestion={(roundId) => void onStartNewQuestion(roundId)}
+              onReorderQuestions={onReorderQuestions}
+              onCreateRound={onCreateRound}
+              onUpdateRound={onUpdateRound}
+              onDeleteRound={onDeleteRound}
+              onReorderRounds={onReorderRounds}
+            />
+          ) : null}
+
+          {gameType === "quiz" ? (
+            <>
+              <QuestionList
+                questions={questions}
+                rounds={rounds}
+                selectedId={selectedId}
+                canEdit={canEdit}
+                flaggedDeadlines={flaggedDeadlines}
+                onSelect={onSelect}
+                onReorderRound={onReorderQuestions}
+              />
+              {rounds.length > 1 ? (
+                <p className="mt-3 text-xs text-stone-500">
+                  В игре несколько раундов — порядок меняется внутри каждого раунда отдельно.
+                </p>
+              ) : null}
+            </>
+          ) : null}
+        </Panel>
+      </motion.div>
+
+      {canEdit && selectedId ? (
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+        >
           <Panel
             title={
-              selected === "new"
+              selectedId === "new"
                 ? `Новый вопрос${formRound ? ` · ${formRound.title}` : ""}${draft?.points ? ` · ${draft.points}` : ""}`
                 : "Редактор вопроса"
             }
-            delay={280}
           >
             <QuestionForm
-              key={selected === "new" ? `new-${draft?.roundId ?? ""}-${draft?.points ?? ""}` : (current?.id ?? selected)}
-              question={selected === "new" ? null : current}
-              rounds={rounds.data ?? []}
+              key={selectedId === "new" ? `new-${draft?.roundId ?? ""}-${draft?.points ?? ""}` : (current?.id ?? selectedId)}
+              question={selectedId === "new" ? null : current}
+              rounds={rounds}
               fixedRoundId={formRoundId || undefined}
-              defaultPoints={selected === "new" ? draft?.points : undefined}
+              defaultPoints={selectedId === "new" ? draft?.points : undefined}
               defaultType={gameType === "jeopardy" ? "text" : undefined}
-              onSubmit={async (body, image, audio) => {
-                const saved = await saveQuestion.mutateAsync(body);
-                if (image) {
-                  await uploadQuestionImage(quizId, saved.id, image);
-                }
-                if (audio) {
-                  await uploadQuestionAudio(quizId, saved.id, audio);
-                }
-                if (image || audio) {
-                  await invalidateContent();
-                }
-              }}
-              onDelete={selected !== "new" && current ? () => removeQuestion.mutateAsync(current.id) : undefined}
+              onSubmit={onSaveQuestion}
+              onDelete={selectedId !== "new" && current ? () => onDeleteQuestion(current.id) : undefined}
               onUploadImage={
-                selected !== "new" && current
+                selectedId !== "new" && current
                   ? async (file) => {
-                      await uploadQuestionImage(quizId, current.id, file);
-                      await invalidateContent();
+                      await onUploadImage(current.id, file);
                     }
                   : undefined
               }
               onDeleteImage={
-                selected !== "new" && current
+                selectedId !== "new" && current
                   ? async () => {
-                      await deleteQuestionImage(quizId, current.id);
-                      await invalidateContent();
+                      await onDeleteImage(current.id);
                     }
                   : undefined
               }
               onUploadAudio={
-                selected !== "new" && current
+                selectedId !== "new" && current
                   ? async (file) => {
-                      await uploadQuestionAudio(quizId, current.id, file);
-                      await invalidateContent();
+                      await onUploadAudio(current.id, file);
                     }
                   : undefined
               }
               onDeleteAudio={
-                selected !== "new" && current
+                selectedId !== "new" && current
                   ? async () => {
-                      await deleteQuestionAudio(quizId, current.id);
-                      await invalidateContent();
+                      await onDeleteAudio(current.id);
                     }
                   : undefined
               }
             />
           </Panel>
-        ) : null}
-      </div>
+        </motion.div>
+      ) : null}
     </div>
   );
 }
 
-// Баннер с нарушениями модерации: где стоп-слово и сколько осталось на исправление.
-// Минутный тик пересчитывает оставшееся время — страница обычно долго открыта.
 function ModerationBanner({ flags }: { flags: QuizModerationFlag[] }) {
   const [, setTick] = useState(0);
 

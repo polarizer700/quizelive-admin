@@ -1,20 +1,30 @@
-import { Plus, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
-import { createQuestion, deleteQuestion } from "@entities/question";
-import { createRound, defaultMechanic, deleteRound } from "@entities/round";
+import {
+  createQuestion,
+  deleteQuestion,
+  deleteQuestionAudio,
+  deleteQuestionImage,
+  listQuestions,
+  questionKeys,
+  updateQuestion,
+  uploadQuestionAudio,
+  uploadQuestionImage,
+  type QuestionInput,
+} from "@entities/question";
+import { createRound, defaultMechanic, deleteRound, listRounds, roundKeys, type RoundInput } from "@entities/round";
+import { QuestionForm } from "@features/question-form";
 import { errorMessage } from "@shared/api";
 import { Button, Input, Label, Notice } from "@shared/ui";
+import { QuestionList } from "@widgets/question-list";
+import { RoundsPanel } from "@widgets/rounds-panel";
 
 import type { GameType } from "./step-type";
 
-type Item = { id: string; label: string };
+type DraftContext = { roundId: string; points?: number };
 
-/**
- * Шаг 2: наполнение игры. Квиз и своя игра собираются из раундов/категорий,
- * викторина — сразу из вопросов (вопрос + правильный ответ, детали позже
- * в редакторе). Всё сохраняется по клику на «Добавить» — игра уже создана.
- */
 export function StepContent({
   quizId,
   gameType,
@@ -22,68 +32,251 @@ export function StepContent({
 }: {
   quizId: string;
   gameType: GameType;
-  /** Сообщаем каркасу, есть ли наполнение — оно фиксирует тип игры на шаге 1 */
   onItemsChange: (count: number) => void;
 }) {
-  const [error, setError] = useState("");
-
   if (gameType === "quiz") {
-    return <QuestionsStep quizId={quizId} onError={setError} onItemsChange={onItemsChange} error={error} />;
+    return <QuestionsStep quizId={quizId} onItemsChange={onItemsChange} />;
   }
 
-  return <RoundsStep quizId={quizId} gameType={gameType} onError={setError} onItemsChange={onItemsChange} error={error} />;
+  return <RoundsStep quizId={quizId} gameType={gameType} onItemsChange={onItemsChange} />;
+}
+
+function QuestionsStep({
+  quizId,
+  onItemsChange,
+}: {
+  quizId: string;
+  onItemsChange: (count: number) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<DraftContext | null>(null);
+
+  const rounds = useQuery({ queryKey: roundKeys.list(quizId), queryFn: () => listRounds(quizId) });
+  const questions = useQuery({ queryKey: questionKeys.list(quizId), queryFn: () => listQuestions(quizId) });
+
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+    await queryClient.invalidateQueries({ queryKey: roundKeys.list(quizId) });
+  };
+
+  const saveQuestion = useMutation({
+    mutationFn: (body: QuestionInput) =>
+      selectedId && selectedId !== "new" ? updateQuestion(quizId, selectedId, body) : createQuestion(quizId, body),
+    onSuccess: async (question) => {
+      setError("");
+      setSelectedId(question.id);
+      await invalidate();
+      onItemsChange((questions.data?.length ?? 0) + (selectedId && selectedId !== "new" ? 0 : 1));
+    },
+    onError: (err) => setError(errorMessage(err, "Не удалось сохранить вопрос")),
+  });
+
+  const removeQuestion = useMutation({
+    mutationFn: (questionId: string) => deleteQuestion(quizId, questionId),
+    onSuccess: async () => {
+      setSelectedId(null);
+      setError("");
+      await invalidate();
+      onItemsChange(Math.max(0, (questions.data?.length ?? 0) - 1));
+    },
+    onError: (err) => setError(errorMessage(err, "Не удалось удалить вопрос")),
+  });
+
+  const saveRound = useMutation({
+    mutationFn: (input: RoundInput) => createRound(quizId, input),
+    onSuccess: async () => {
+      setError("");
+      await invalidate();
+    },
+    onError: (err) => setError(errorMessage(err, "Не удалось создать раунд")),
+  });
+
+  const startNewQuestion = async () => {
+    let target = rounds.data?.[0]?.id ?? "";
+    if (!target) {
+      try {
+        const round = await saveRound.mutateAsync({ title: "Раунд 1", mechanic: defaultMechanic("quiz") });
+        target = round.id;
+      } catch {
+        return;
+      }
+    }
+    setDraft({ roundId: target });
+    setSelectedId("new");
+  };
+
+  const selected = selectedId ?? (questions.data?.length === 0 ? "new" : null);
+  const current = questions.data?.find((question) => question.id === selected) ?? null;
+  const formRoundId = selected === "new" ? (draft?.roundId ?? rounds.data?.[0]?.id ?? "") : (current?.round_id ?? "");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight text-ink">Добавьте вопросы</h2>
+        <p className="mt-1 text-sm text-stone-500">
+          Сразу настройте тип, варианты или ответ, баллы и время. Картинки и аудио можно добавить позже в редакторе.
+        </p>
+      </div>
+
+      {error ? <Notice>{error}</Notice> : null}
+
+      {selected ? (
+        <QuestionForm
+          key={selected === "new" ? `new-${formRoundId}` : current?.id}
+          question={selected === "new" ? null : current}
+          rounds={rounds.data ?? []}
+          fixedRoundId={formRoundId || undefined}
+          onSubmit={async (body, image, audio) => {
+            const saved = await saveQuestion.mutateAsync(body);
+            if (image) {
+              await uploadQuestionImage(quizId, saved.id, image);
+              await invalidate();
+            }
+            if (audio) {
+              await uploadQuestionAudio(quizId, saved.id, audio);
+              await invalidate();
+            }
+          }}
+          onDelete={selected !== "new" && current ? () => removeQuestion.mutateAsync(current.id) : undefined}
+          onUploadImage={
+            selected !== "new" && current
+              ? async (file) => {
+                  await uploadQuestionImage(quizId, current.id, file);
+                  await invalidate();
+                }
+              : undefined
+          }
+          onDeleteImage={
+            selected !== "new" && current
+              ? async () => {
+                  await deleteQuestionImage(quizId, current.id);
+                  await invalidate();
+                }
+              : undefined
+          }
+          onUploadAudio={
+            selected !== "new" && current
+              ? async (file) => {
+                  await uploadQuestionAudio(quizId, current.id, file);
+                  await invalidate();
+                }
+              : undefined
+          }
+          onDeleteAudio={
+            selected !== "new" && current
+              ? async () => {
+                  await deleteQuestionAudio(quizId, current.id);
+                  await invalidate();
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <Button onClick={() => void startNewQuestion()}>
+          <Plus size={16} />
+          Новый вопрос
+        </Button>
+      )}
+
+      {questions.data && questions.data.length > 0 ? (
+        <QuestionList
+          questions={questions.data}
+          rounds={rounds.data ?? []}
+          selectedId={selected}
+          canEdit
+          onSelect={setSelectedId}
+          onReorderRound={() => {
+            // порядок в мастере не критичен, но оставляем возможность
+            setError("");
+          }}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 function RoundsStep({
   quizId,
   gameType,
-  error,
-  onError,
   onItemsChange,
 }: {
   quizId: string;
-  gameType: GameType;
-  error: string;
-  onError: (message: string) => void;
+  gameType: Exclude<GameType, "quiz">;
   onItemsChange: (count: number) => void;
 }) {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<DraftContext | null>(null);
+
+  const rounds = useQuery({ queryKey: roundKeys.list(quizId), queryFn: () => listRounds(quizId) });
+  const questions = useQuery({ queryKey: questionKeys.list(quizId), queryFn: () => listQuestions(quizId) });
+
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: questionKeys.list(quizId) });
+    await queryClient.invalidateQueries({ queryKey: roundKeys.list(quizId) });
+  };
+
+  const saveRound = useMutation({
+    mutationFn: (input: RoundInput) => createRound(quizId, input),
+    onSuccess: async (round) => {
+      setError("");
+      await invalidate();
+      onItemsChange(rounds.data?.length ?? 0 + 1);
+      if (gameType === "jeopardy") {
+        setDraft({ roundId: round.id });
+        setSelectedId("new");
+      }
+    },
+    onError: (err) => setError(errorMessage(err, "Не удалось создать раунд")),
+  });
+
+  const removeRound = useMutation({
+    mutationFn: (roundId: string) => deleteRound(quizId, roundId),
+    onSuccess: async () => {
+      setSelectedId(null);
+      setError("");
+      await invalidate();
+      onItemsChange(Math.max(0, (rounds.data?.length ?? 0) - 1));
+    },
+    onError: (err) => setError(errorMessage(err, "Не удалось удалить раунд")),
+  });
+
+  const saveQuestion = useMutation({
+    mutationFn: (body: QuestionInput) =>
+      selectedId && selectedId !== "new" ? updateQuestion(quizId, selectedId, body) : createQuestion(quizId, body),
+    onSuccess: async (question) => {
+      setError("");
+      setSelectedId(question.id);
+      await invalidate();
+    },
+    onError: (err) => setError(errorMessage(err, "Не удалось сохранить вопрос")),
+  });
+
+  const removeQuestion = useMutation({
+    mutationFn: (questionId: string) => deleteQuestion(quizId, questionId),
+    onSuccess: async () => {
+      setSelectedId(null);
+      setError("");
+      await invalidate();
+    },
+    onError: (err) => setError(errorMessage(err, "Не удалось удалить вопрос")),
+  });
+
+  const startNewQuestion = (roundId: string, points?: number) => {
+    setDraft({ roundId, points });
+    setSelectedId("new");
+  };
+
+  const selected = selectedId;
+  const current = questions.data?.find((question) => question.id === selected) ?? null;
+  const formRoundId = selected === "new" ? (draft?.roundId ?? "") : (current?.round_id ?? "");
+  const formRound = rounds.data?.find((round) => round.id === formRoundId) ?? null;
+
   const noun = gameType === "pub_quiz" ? "раунды" : "категории";
   const nounSingular = gameType === "pub_quiz" ? "раунд" : "категорию";
-  const placeholder = gameType === "pub_quiz" ? "Например: Разминка" : "Например: История";
-
-  const [items, setItems] = useState<Item[]>([]);
-  const [title, setTitle] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function add() {
-    const value = title.trim();
-    if (!value) return;
-    setBusy(true);
-    onError("");
-    try {
-      const round = await createRound(quizId, { title: value, mechanic: defaultMechanic(gameType) });
-      const next = [...items, { id: round.id, label: round.title }];
-      setItems(next);
-      onItemsChange(next.length);
-      setTitle("");
-    } catch (err) {
-      onError(errorMessage(err, `Не удалось добавить ${nounSingular}`));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(id: string) {
-    onError("");
-    try {
-      await deleteRound(quizId, id);
-      const next = items.filter((item) => item.id !== id);
-      setItems(next);
-      onItemsChange(next.length);
-    } catch (err) {
-      onError(errorMessage(err, "Не удалось удалить"));
-    }
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -91,195 +284,137 @@ function RoundsStep({
         <h2 className="text-xl font-semibold tracking-tight text-ink">Добавьте {noun}</h2>
         <p className="mt-1 text-sm text-stone-500">
           {gameType === "pub_quiz"
-            ? "Раунды — это части вечера: разминка, основная, блиц. Вопросы добавите в редакторе."
-            : "Категории — колонки на доске зала. Номиналы и вопросы добавите в редакторе."}
+            ? "Раунды — это части вечера. Вопросы можно добавлять сразу, не выходя из мастера."
+            : "Категории — колонки на доске. Вопросы можно добавлять сразу, не выходя из мастера."}
         </p>
       </div>
 
       {error ? <Notice>{error}</Notice> : null}
 
-      {items.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {items.map((item, index) => (
-            <li
-              key={item.id}
-              className="flex items-center gap-3 rounded-lg border border-stone-200 bg-white px-3 py-2.5"
-            >
-              <span className="grid size-6 shrink-0 place-items-center rounded-md bg-stone-100 text-xs font-medium text-stone-500">
-                {index + 1}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{item.label}</span>
-              <button
-                type="button"
-                aria-label={`Удалить «${item.label}»`}
-                className="rounded-lg p-1.5 text-stone-400 transition hover:bg-red-50 hover:text-red-600"
-                onClick={() => void remove(item.id)}
-              >
-                <Trash2 size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
+      <RoundCreateForm
+        gameType={gameType}
+        onSubmit={(input) => saveRound.mutate(input)}
+        label={nounSingular}
+      />
+
+      {rounds.data && questions.data ? (
+        <RoundsPanel
+          rounds={rounds.data}
+          questions={questions.data}
+          gameType={gameType}
+          selectedId={selected}
+          canEdit
+          onSelectQuestion={setSelectedId}
+          onNewQuestion={(roundId) => startNewQuestion(roundId)}
+          onReorderQuestions={() => {}}
+          onCreateRound={(input) => saveRound.mutate(input)}
+          onUpdateRound={() => {}}
+          onDeleteRound={(roundId) => removeRound.mutate(roundId)}
+          onReorderRounds={() => {}}
+        />
       ) : null}
 
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void add();
-        }}
-      >
-        <div className="min-w-0 flex-1">
-          <Label htmlFor="wizard-round">{gameType === "pub_quiz" ? "Название раунда" : "Название категории"}</Label>
-          <Input
-            id="wizard-round"
-            value={title}
-            maxLength={100}
-            placeholder={placeholder}
-            onChange={(event) => setTitle(event.target.value)}
+      {selected ? (
+        <div className="rounded-xl border border-stone-200 bg-white p-4">
+          <h3 className="mb-3 text-sm font-semibold text-ink">
+            {selected === "new"
+              ? `Новый вопрос${formRound ? ` · ${formRound.title}` : ""}${draft?.points ? ` · ${draft.points}` : ""}`
+              : "Редактор вопроса"}
+          </h3>
+          <QuestionForm
+            key={selected === "new" ? `new-${formRoundId}-${draft?.points ?? ""}` : current?.id}
+            question={selected === "new" ? null : current}
+            rounds={rounds.data ?? []}
+            fixedRoundId={formRoundId || undefined}
+            defaultPoints={selected === "new" ? draft?.points : undefined}
+            defaultType={gameType === "jeopardy" ? "text" : undefined}
+            onSubmit={async (body, image, audio) => {
+              const saved = await saveQuestion.mutateAsync(body);
+              if (image) {
+                await uploadQuestionImage(quizId, saved.id, image);
+                await invalidate();
+              }
+              if (audio) {
+                await uploadQuestionAudio(quizId, saved.id, audio);
+                await invalidate();
+              }
+            }}
+            onDelete={selected !== "new" && current ? () => removeQuestion.mutateAsync(current.id) : undefined}
+            onUploadImage={
+              selected !== "new" && current
+                ? async (file) => {
+                    await uploadQuestionImage(quizId, current.id, file);
+                    await invalidate();
+                  }
+                : undefined
+            }
+            onDeleteImage={
+              selected !== "new" && current
+                ? async () => {
+                    await deleteQuestionImage(quizId, current.id);
+                    await invalidate();
+                  }
+                : undefined
+            }
+            onUploadAudio={
+              selected !== "new" && current
+                ? async (file) => {
+                    await uploadQuestionAudio(quizId, current.id, file);
+                    await invalidate();
+                  }
+                : undefined
+            }
+            onDeleteAudio={
+              selected !== "new" && current
+                ? async () => {
+                    await deleteQuestionAudio(quizId, current.id);
+                    await invalidate();
+                  }
+                : undefined
+            }
           />
         </div>
-        <Button type="submit" disabled={busy || !title.trim()}>
-          <Plus size={16} />
-          Добавить
-        </Button>
-      </form>
+      ) : null}
     </div>
   );
 }
 
-function QuestionsStep({
-  quizId,
-  error,
-  onError,
-  onItemsChange,
+function RoundCreateForm({
+  gameType,
+  onSubmit,
+  label,
 }: {
-  quizId: string;
-  error: string;
-  onError: (message: string) => void;
-  onItemsChange: (count: number) => void;
+  gameType: Exclude<GameType, "quiz">;
+  onSubmit: (input: RoundInput) => void;
+  label: string;
 }) {
-  const [items, setItems] = useState<Item[]>([]);
-  const [text, setText] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState(false);
-  // Вопросы викторины живут в раунде — создаём «Раунд 1» при первом вопросе.
-  const [roundId, setRoundId] = useState("");
-
-  async function add() {
-    const question = text.trim();
-    const correct = answer.trim();
-    if (!question || !correct) return;
-    setBusy(true);
-    onError("");
-    try {
-      let target = roundId;
-      if (!target) {
-        const round = await createRound(quizId, { title: "Раунд 1", mechanic: defaultMechanic("quiz") });
-        target = round.id;
-        setRoundId(target);
-      }
-      const created = await createQuestion(quizId, {
-        type: "text",
-        text: question,
-        time_limit_sec: 20,
-        points: 100,
-        round_id: target,
-        options: [],
-        text_answers: [correct],
-      });
-      const next = [...items, { id: created.id, label: created.text }];
-      setItems(next);
-      onItemsChange(next.length);
-      setText("");
-      setAnswer("");
-    } catch (err) {
-      onError(errorMessage(err, "Не удалось добавить вопрос"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(id: string) {
-    onError("");
-    try {
-      await deleteQuestion(quizId, id);
-      const next = items.filter((item) => item.id !== id);
-      setItems(next);
-      onItemsChange(next.length);
-    } catch (err) {
-      onError(errorMessage(err, "Не удалось удалить вопрос"));
-    }
-  }
+  const [title, setTitle] = useState("");
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-xl font-semibold tracking-tight text-ink">Добавьте вопросы</h2>
-        <p className="mt-1 text-sm text-stone-500">
-          Вопрос и правильный ответ — этого хватит для начала. Варианты ответов, баллы и картинки настраиваются в
-          редакторе.
-        </p>
+    <form
+      className="flex items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const value = title.trim();
+        if (!value) return;
+        onSubmit({ title: value, mechanic: defaultMechanic(gameType) });
+        setTitle("");
+      }}
+    >
+      <div className="min-w-0 flex-1">
+        <Label htmlFor="wizard-round">Название {label === "категорию" ? "категории" : "раунда"}</Label>
+        <Input
+          id="wizard-round"
+          value={title}
+          maxLength={100}
+          placeholder={gameType === "pub_quiz" ? "Например: Разминка" : "Например: История"}
+          onChange={(event) => setTitle(event.target.value)}
+        />
       </div>
-
-      {error ? <Notice>{error}</Notice> : null}
-
-      {items.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {items.map((item, index) => (
-            <li
-              key={item.id}
-              className="flex items-center gap-3 rounded-lg border border-stone-200 bg-white px-3 py-2.5"
-            >
-              <span className="grid size-6 shrink-0 place-items-center rounded-md bg-stone-100 text-xs font-medium text-stone-500">
-                {index + 1}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{item.label}</span>
-              <button
-                type="button"
-                aria-label="Удалить вопрос"
-                className="rounded-lg p-1.5 text-stone-400 transition hover:bg-red-50 hover:text-red-600"
-                onClick={() => void remove(item.id)}
-              >
-                <Trash2 size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void add();
-        }}
-      >
-        <div>
-          <Label htmlFor="wizard-question">Вопрос</Label>
-          <Input
-            id="wizard-question"
-            value={text}
-            placeholder="Например: Столица Австралии?"
-            onChange={(event) => setText(event.target.value)}
-          />
-        </div>
-        <div>
-          <Label htmlFor="wizard-answer">Правильный ответ</Label>
-          <Input
-            id="wizard-answer"
-            value={answer}
-            placeholder="Канберра"
-            onChange={(event) => setAnswer(event.target.value)}
-          />
-        </div>
-        <div>
-          <Button type="submit" disabled={busy || !text.trim() || !answer.trim()}>
-            <Plus size={16} />
-            Добавить вопрос
-          </Button>
-        </div>
-      </form>
-    </div>
+      <Button type="submit" disabled={!title.trim()}>
+        <Plus size={16} />
+        Добавить
+      </Button>
+    </form>
   );
 }

@@ -1,6 +1,7 @@
 export { ApiSelect } from "./api-select";
 export { Badge } from "./badge";
 export { Button } from "./button";
+export { ConfirmModalBase, useConfirm } from "./confirm-modal";
 export { FieldError, Input, Label, Select, Textarea } from "./field";
 export { FilterBar } from "./filter-bar";
 export { FilterDrawer } from "./filter-drawer";
@@ -12,4 +13,5 @@ export { PasswordHints } from "./password-hints";
 export { Sparkline } from "./sparkline";
 export { StatCard } from "./stat-card";
 export { StatusDonut, type DonutSlice } from "./status-donut";
+export { Tabs } from "./tabs";
 export { TrendArea, type TrendPoint } from "./trend-area";

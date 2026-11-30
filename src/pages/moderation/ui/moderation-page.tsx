@@ -19,7 +19,7 @@ import {
 } from "@entities/moderation";
 import { errorMessage } from "@shared/api";
 import { formatDateTime } from "@shared/lib/format";
-import { Badge, Button, Input, Label, Modal, Notice, PageHeader, Panel, Select } from "@shared/ui";
+import { Badge, Button, Input, Label, Modal, Notice, PageHeader, Panel, Select, useConfirm } from "@shared/ui";
 
 const limit = 20;
 
@@ -48,6 +48,7 @@ export function ModerationPage() {
   const [tab, setTab] = useState<"words" | "flags">("words");
   const [actionError, setActionError] = useState("");
   const [scanInfo, setScanInfo] = useState("");
+  const { confirm, ConfirmModal } = useConfirm();
 
   const wordsQuery = { limit, offset: wordsOffset, q: wordSearch };
   const words = useQuery({
@@ -234,11 +235,13 @@ export function ModerationPage() {
                         aria-label={`Удалить «${word.word}»`}
                         title={`Удалить «${word.word}»`}
                         className="rounded-lg p-1.5 text-stone-400 transition hover:bg-red-50 hover:text-red-600"
-                        onClick={() => {
-                          if (window.confirm(`Удалить слово «${word.word}»? Связанные флаги тоже удалятся.`)) {
-                            removeWord.mutate(word.id);
-                          }
-                        }}
+                        onClick={() =>
+                          confirm({
+                            title: `Удалить слово «${word.word}»?`,
+                            description: "Связанные флаги тоже удалятся.",
+                            onConfirm: () => removeWord.mutate(word.id),
+                          })
+                        }
                       >
                         <Trash2 size={14} />
                       </button>
@@ -444,6 +447,7 @@ export function ModerationPage() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal />
     </div>
   );
 }

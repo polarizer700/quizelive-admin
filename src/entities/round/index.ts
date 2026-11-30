@@ -6,7 +6,8 @@ export {
   mechanicsForGameType,
   reorderRounds,
   roundKeys,
+  roundLadder,
   roundMechanicLabel,
   updateRound,
 } from "./api/round";
-export type { Round, RoundInput, RoundMechanic } from "./api/round";
+export type { Round, RoundConfig, RoundInput, RoundMechanic } from "./api/round";

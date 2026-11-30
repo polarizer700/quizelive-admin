@@ -7,7 +7,7 @@ import { createUser, deleteUser, listUsers, updateUser, userKeys, type User, typ
 import { UserForm, type UserValues } from "@features/user-form";
 import { UserTable } from "@widgets/user-table";
 import { errorMessage } from "@shared/api";
-import { Button, Modal, Notice, PageHeader, Panel, StatCard, StatusDonut, TrendArea } from "@shared/ui";
+import { Button, Modal, Notice, PageHeader, Panel, StatCard, StatusDonut, TrendArea, useConfirm } from "@shared/ui";
 
 const limit = 20;
 
@@ -34,6 +34,7 @@ export function UsersPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [actionError, setActionError] = useState("");
   const queryClient = useQueryClient();
+  const { confirm, ConfirmModal } = useConfirm();
   const query = { limit, offset };
   const users = useQuery({
     queryKey: userKeys.list(query),
@@ -160,9 +161,13 @@ export function UsersPage() {
             users={users.data.items}
             currentUserId={currentUserId}
             onRole={(userId, role) => changeRole.mutate({ userId, role })}
-            onDelete={(user) => {
-              if (window.confirm(`Удалить ${user.email}?`)) remove.mutate(user);
-            }}
+            onDelete={(user) =>
+              confirm({
+                title: `Удалить ${user.email}?`,
+                description: "Пользователь и все его сессии будут удалены безвозвратно.",
+                onConfirm: () => remove.mutate(user),
+              })
+            }
           />
         ) : null}
         {total > limit ? (
@@ -190,6 +195,7 @@ export function UsersPage() {
           }}
         />
       </Modal>
+      <ConfirmModal />
     </div>
   );
 }

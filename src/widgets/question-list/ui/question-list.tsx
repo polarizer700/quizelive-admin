@@ -18,12 +18,102 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 
 import type { Question } from "@entities/question";
+import type { Round } from "@entities/round";
 import { formatDeadlineLeft } from "@entities/moderation";
 import { questionTypeLabel } from "@entities/session";
 import { cn } from "@shared/lib/cn";
 import { Badge } from "@shared/ui";
 
 export function QuestionList({
+  questions,
+  rounds,
+  selectedId,
+  canEdit,
+  onSelect,
+  onReorder,
+  onReorderRound,
+  flaggedDeadlines,
+}: {
+  questions: Question[];
+  rounds?: Round[];
+  selectedId: string | null;
+  canEdit: boolean;
+  onSelect: (id: string) => void;
+  onReorder?: (ids: string[]) => void;
+  onReorderRound?: (roundId: string, ids: string[]) => void;
+  flaggedDeadlines?: Record<string, string>;
+}) {
+  if (rounds && rounds.length > 0) {
+    return (
+      <GroupedList
+        questions={questions}
+        rounds={rounds}
+        selectedId={selectedId}
+        canEdit={canEdit}
+        onSelect={onSelect}
+        onReorderRound={onReorderRound}
+        flaggedDeadlines={flaggedDeadlines}
+      />
+    );
+  }
+
+  return (
+    <SortableList
+      questions={questions}
+      selectedId={selectedId}
+      canEdit={canEdit}
+      onSelect={onSelect}
+      onReorder={onReorder}
+      flaggedDeadlines={flaggedDeadlines}
+    />
+  );
+}
+
+function GroupedList({
+  questions,
+  rounds,
+  selectedId,
+  canEdit,
+  onSelect,
+  onReorderRound,
+  flaggedDeadlines,
+}: {
+  questions: Question[];
+  rounds: Round[];
+  selectedId: string | null;
+  canEdit: boolean;
+  onSelect: (id: string) => void;
+  onReorderRound?: (roundId: string, ids: string[]) => void;
+  flaggedDeadlines?: Record<string, string>;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      {rounds.map((round) => {
+        const roundQuestions = questions.filter((question) => question.round_id === round.id);
+        return (
+          <section key={round.id}>
+            <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+              <span className="truncate">{round.title}</span>
+              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600">
+                {roundQuestions.length}
+              </span>
+            </h3>
+            <SortableList
+              questions={roundQuestions}
+              selectedId={selectedId}
+              canEdit={canEdit}
+              onSelect={onSelect}
+              onReorder={onReorderRound ? (ids) => onReorderRound(round.id, ids) : undefined}
+              flaggedDeadlines={flaggedDeadlines}
+            />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function SortableList({
   questions,
   selectedId,
   canEdit,
@@ -35,8 +125,7 @@ export function QuestionList({
   selectedId: string | null;
   canEdit: boolean;
   onSelect: (id: string) => void;
-  onReorder: (ids: string[]) => void;
-  // questionId → ближайший дедлайн на исправление стоп-слова
+  onReorder?: (ids: string[]) => void;
   flaggedDeadlines?: Record<string, string>;
 }) {
   const sensors = useSensors(
@@ -45,6 +134,7 @@ export function QuestionList({
   );
 
   function onDragEnd(event: DragEndEvent) {
+    if (!onReorder) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const ids = questions.map((question) => question.id);
@@ -105,9 +195,7 @@ function SortableQuestion({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         "flex items-center gap-2 rounded-lg border px-2 py-2 transition",
-        selected
-          ? "border-orange-500/60 bg-orange-50"
-          : "border-stone-200 bg-white hover:border-stone-300",
+        selected ? "border-orange-500/60 bg-orange-50" : "border-stone-200 bg-white hover:border-stone-300",
       )}
     >
       {canEdit ? (
@@ -132,7 +220,10 @@ function SortableQuestion({
         </span>
       </button>
       {flagDeadline ? (
-        <span className="flex shrink-0 flex-col items-end gap-0.5" title="В вопросе стоп-слово — исправьте до дедлайна, иначе вопрос скроется">
+        <span
+          className="flex shrink-0 flex-col items-end gap-0.5"
+          title="В вопросе стоп-слово — исправьте до дедлайна, иначе вопрос скроется"
+        >
           <Badge tone="danger">Стоп-слово</Badge>
           <span className="text-[10px] text-red-600">{formatDeadlineLeft(flagDeadline)}</span>
         </span>

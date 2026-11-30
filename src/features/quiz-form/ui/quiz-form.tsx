@@ -19,11 +19,13 @@ const gameTypeHint = {
 export function QuizForm({
   initial,
   includeStatus = false,
+  gameTypeReadOnly = false,
   submitLabel,
   onSubmit,
 }: {
   initial?: Partial<QuizValues>;
   includeStatus?: boolean;
+  gameTypeReadOnly?: boolean;
   submitLabel: string;
   onSubmit: (values: QuizValues) => Promise<void>;
 }) {
@@ -79,26 +81,36 @@ export function QuizForm({
       </div>
       <div>
         <Label>Тип игры</Label>
-        <div className="flex flex-col gap-2">
-          {(["quiz", "pub_quiz", "jeopardy"] as const).map((value) => (
-            <label
-              key={value}
-              className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition",
-                gameType === value
-                  ? "border-orange-600 bg-orange-50/60 ring-1 ring-orange-600/20"
-                  : "border-stone-200 bg-white hover:border-stone-300",
-              )}
-            >
-              <input type="radio" value={value} className="mt-1 accent-orange-600" {...form.register("game_type")} />
-              <span>
-                <span className="block text-sm font-medium text-ink">{gameTypeLabel[value]}</span>
-                <span className="block text-xs text-stone-500">{gameTypeHint[value]}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        <FieldError>{form.formState.errors.game_type?.message}</FieldError>
+        {gameTypeReadOnly ? (
+          <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5">
+            <span className="block text-sm font-medium text-ink">{gameTypeLabel[gameType]}</span>
+            <span className="block text-xs text-stone-500">{gameTypeHint[gameType]}</span>
+            <p className="mt-1 text-xs text-stone-400">Тип нельзя изменить, пока в игре есть вопросы.</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col gap-2">
+              {(["quiz", "pub_quiz", "jeopardy"] as const).map((value) => (
+                <label
+                  key={value}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition",
+                    gameType === value
+                      ? "border-orange-600 bg-orange-50/60 ring-1 ring-orange-600/20"
+                      : "border-stone-200 bg-white hover:border-stone-300",
+                  )}
+                >
+                  <input type="radio" value={value} className="mt-1 accent-orange-600" {...form.register("game_type")} />
+                  <span>
+                    <span className="block text-sm font-medium text-ink">{gameTypeLabel[value]}</span>
+                    <span className="block text-xs text-stone-500">{gameTypeHint[value]}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <FieldError>{form.formState.errors.game_type?.message}</FieldError>
+          </>
+        )}
       </div>
       {gameType === "pub_quiz" ? (
         <div>
