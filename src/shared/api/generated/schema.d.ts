@@ -198,6 +198,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getBillingOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBillingLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categories": {
         parameters: {
             query?: never;
@@ -670,6 +720,36 @@ export interface components {
          * @enum {string}
          */
         QuizGameType: "quiz" | "pub_quiz" | "jeopardy";
+        /** @enum {string} */
+        CheckoutSource: "admin" | "landing";
+        /** @enum {string} */
+        BillingOrderStatus: "pending" | "paid" | "refunded";
+        BillingOrder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            invoice_id: number;
+            /** Format: uuid */
+            quiz_id: string;
+            title: string;
+            /** Format: int64 */
+            amount_kopecks: number;
+            status: components["schemas"]["BillingOrderStatus"];
+            source: components["schemas"]["CheckoutSource"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            paid_at?: string;
+        };
+        CreateCheckoutRequest: {
+            /** Format: uuid */
+            quiz_id: string;
+            source: components["schemas"]["CheckoutSource"];
+        };
+        BillingCheckout: components["schemas"]["BillingOrder"] & {
+            /** Format: uri */
+            payment_url: string;
+        };
         Quiz: {
             /** Format: uuid */
             id: string;
@@ -681,6 +761,8 @@ export interface components {
             game_type: components["schemas"]["QuizGameType"];
             /** @description После какого раунда перерыв (только для pub_quiz; 0 — без перерыва) */
             break_after_round: number;
+            /** Format: int64 */
+            price_kopecks: number;
             /** @description Открытые флаги стоп-слов; заполняется только в списках, больше нуля — публикация заблокирована */
             open_moderation_flags?: number;
             /** Format: date-time */
@@ -702,6 +784,8 @@ export interface components {
             owner_id: string;
             game_type: components["schemas"]["QuizGameType"];
             questions_count: number;
+            /** Format: int64 */
+            price_kopecks: number;
             /** Format: date-time */
             created_at: string;
         };
@@ -722,6 +806,8 @@ export interface components {
             status?: components["schemas"]["QuizStatus"];
             game_type?: components["schemas"]["QuizGameType"];
             break_after_round?: number;
+            /** Format: int64 */
+            price_kopecks?: number;
         };
         HostToken: {
             token: string;
@@ -1363,6 +1449,78 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Каталог опубликованных игр */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGameList"];
+                };
+            };
+        };
+    };
+    createCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCheckoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Заказ создан или найден ожидающий оплаты */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingCheckout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getBillingOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Заказ текущего пользователя */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOrder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getBillingLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Купленные игры текущего пользователя */
             200: {
                 headers: {
                     [name: string]: unknown;

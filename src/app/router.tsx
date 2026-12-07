@@ -13,7 +13,10 @@ import { QuizzesAllPage, QuizzesMinePage, QuizzesPage } from "@pages/quizzes";
 import { UsersPage } from "@pages/users";
 import { ModerationPage } from "@pages/moderation";
 import { VerifyEmailPage } from "@pages/verify-email";
+import { CheckoutPage, OrderPage } from "@pages/checkout";
+import { LibraryPage } from "@pages/library";
 import { AppShell } from "@widgets/app-shell";
+import { authSearch, safeNextPath } from "@shared/lib/navigation";
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -30,8 +33,11 @@ const indexRoute = createRoute({
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/register",
-  beforeLoad: () => {
-    if (useSessionStore.getState().accessToken) throw redirect({ to: "/dashboard" });
+  validateSearch: authSearch,
+  beforeLoad: ({ search }) => {
+    if (useSessionStore.getState().accessToken) {
+      throw redirect({ href: safeNextPath(search.next) ?? "/dashboard" });
+    }
   },
   component: RegisterPage,
 });
@@ -45,8 +51,11 @@ const verifyRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
-  beforeLoad: () => {
-    if (useSessionStore.getState().accessToken) throw redirect({ to: "/dashboard" });
+  validateSearch: authSearch,
+  beforeLoad: ({ search }) => {
+    if (useSessionStore.getState().accessToken) {
+      throw redirect({ href: safeNextPath(search.next) ?? "/dashboard" });
+    }
   },
   component: LoginPage,
 });
@@ -69,8 +78,10 @@ const resetPasswordRoute = createRoute({
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "app",
-  beforeLoad: () => {
-    if (!useSessionStore.getState().accessToken) throw redirect({ to: "/login" });
+  beforeLoad: ({ location }) => {
+    if (!useSessionStore.getState().accessToken) {
+      throw redirect({ to: "/login", search: { next: location.href } });
+    }
   },
   component: AppShell,
 });
@@ -143,6 +154,24 @@ const profileRoute = createRoute({
   component: ProfilePage,
 });
 
+const checkoutRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "checkout",
+  component: CheckoutPage,
+});
+
+const orderRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "checkout/$orderId",
+  component: OrderPage,
+});
+
+const libraryRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "library",
+  component: LibraryPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
@@ -158,6 +187,9 @@ const routeTree = rootRoute.addChildren([
     usersRoute,
     moderationRoute,
     profileRoute,
+    checkoutRoute,
+    orderRoute,
+    libraryRoute,
   ]),
 ]);
 

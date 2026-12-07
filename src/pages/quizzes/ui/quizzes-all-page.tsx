@@ -5,7 +5,9 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 import { gameTypeLabel, useSessionStore } from "@entities/session";
+import { billingKeys, getBillingLibrary } from "@entities/billing";
 import { issueHostToken, listPublicGames, publicGameKeys } from "@entities/quiz";
+import type { PublicGame } from "@entities/quiz";
 import { ApiError, errorMessage } from "@shared/api";
 import { tvDeepLink } from "@shared/config/play";
 import { formatDateTime } from "@shared/lib/format";
@@ -60,6 +62,8 @@ export function QuizzesAllPage() {
     }
   }
 
+  const library = useQuery({ queryKey: billingKeys.library(), queryFn: getBillingLibrary });
+  const purchasedIds = new Set(library.data?.items.map((game) => game.id));
   const total = publicGames.data?.total ?? 0;
 
   return (
@@ -81,6 +85,7 @@ export function QuizzesAllPage() {
             copiedId={copiedId}
             pendingId={pendingId}
             onCopy={(gameId) => void copyGameLink(gameId)}
+            purchasedIds={purchasedIds}
           />
         ) : null}
       </section>
@@ -111,21 +116,15 @@ function PublicGameTable({
   copiedId,
   pendingId,
   onCopy,
+  purchasedIds,
 }: {
-  games: {
-    id: string;
-    title: string;
-    description: string;
-    owner_id: string;
-    game_type: "quiz" | "pub_quiz" | "jeopardy";
-    questions_count: number;
-    created_at: string;
-  }[];
+  games: PublicGame[];
   userId: string;
   userRole?: string;
   copiedId: string;
   pendingId: string;
   onCopy: (gameId: string) => void;
+  purchasedIds: Set<string>;
 }) {
   const reduceMotion = useReducedMotion();
 
@@ -137,6 +136,8 @@ function PublicGameTable({
     <div className="grid gap-3">
       {games.map((game, index) => {
         const own = userId === game.owner_id || userRole === "admin";
+        const purchased = purchasedIds.has(game.id);
+        const available = own || purchased || game.price_kopecks === 0;
         return (
           <motion.article
             key={game.id}
@@ -150,6 +151,7 @@ function PublicGameTable({
                 <h3 className="truncate font-semibold text-ink">{game.title}</h3>
                 <Badge tone="editor">{gameTypeLabel[game.game_type]}</Badge>
                 {own ? <Badge tone="published">Ваша</Badge> : null}
+                {purchased && !own ? <Badge tone="published">Куплена</Badge> : null}
               </div>
               <p className="mt-1 text-xs text-stone-500">
                 {game.questions_count} вопросов · {formatDateTime(game.created_at)}
@@ -158,24 +160,36 @@ function PublicGameTable({
                 <p className="mt-2 line-clamp-2 text-sm leading-5 text-stone-600">{game.description}</p>
               ) : null}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                tone="ghost"
-                onClick={() => onCopy(game.id)}
-                disabled={pendingId === game.id}
-                aria-label="Скопировать ссылку на игру"
-              >
-                {copiedId === game.id ? <Check size={16} /> : <Link2 size={16} />}
-                {copiedId === game.id ? "Скопировано" : pendingId === game.id ? "Получаем…" : "Ссылка на игру"}
-              </Button>
-              <Link
-                to="/games/$gameId"
-                params={{ gameId: game.id }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-stone-700"
-              >
-                Открыть
-                <ArrowUpRight size={14} />
-              </Link>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {available ? (
+                <>
+                  <Button
+                    tone="ghost"
+                    onClick={() => onCopy(game.id)}
+                    disabled={pendingId === game.id}
+                    aria-label="Скопировать ссылку на игру"
+                  >
+                    {copiedId === game.id ? <Check size={16} /> : <Link2 size={16} />}
+                    {copiedId === game.id ? "Скопировано" : pendingId === game.id ? "Получаем…" : "Ссылка на игру"}
+                  </Button>
+                  <Link
+                    to="/games/$gameId"
+                    params={{ gameId: game.id }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-stone-700"
+                  >
+                    Открыть
+                    <ArrowUpRight size={14} />
+                  </Link>
+                </>
+              ) : (
+                <Link
+                  to="/checkout"
+                  search={{ quiz: game.id, source: "admin" }}
+                  className="inline-flex items-center rounded-lg bg-orange-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-orange-700"
+                >
+                  Купить · {(game.price_kopecks / 100).toLocaleString("ru-RU")} ₽
+                </Link>
+              )}
               {own ? (
                 <Link
                   to="/quizzes/$quizId"

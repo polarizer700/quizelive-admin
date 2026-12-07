@@ -35,6 +35,7 @@ jobs:
         run: yarn build
         env:
           VITE_PLAY_PUBLIC_URL: https://play.quizlive.ru
+          VITE_LANDING_PUBLIC_URL: https://quizlive.ru
 
       - name: Setup SSH
         run: |

@@ -1,19 +1,21 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 
 import { LoginForm } from "@features/login";
 import { legal } from "@shared/config/legal";
+import { safeNextPath } from "@shared/lib/navigation";
 import { AuthFrame } from "@widgets/auth-frame";
 import { LegalLinks } from "@widgets/legal-links";
 
 export function LoginPage() {
-  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const next = safeNextPath(search.next) ?? "/dashboard";
 
   return (
     <AuthFrame title="Вход">
-      <LoginForm onSuccess={() => void navigate({ to: "/dashboard" })} />
+      <LoginForm onSuccess={() => window.location.assign(next)} />
       <p className="mt-6 text-sm text-stone-600">
         Нет аккаунта?{" "}
-        <Link to="/register" className="font-medium text-stone-950 underline">
+        <Link to="/register" search={{ next }} className="font-medium text-stone-950 underline">
           Создать
         </Link>
       </p>

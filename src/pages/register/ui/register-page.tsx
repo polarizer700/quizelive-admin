@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { RegisterForm } from "@features/register";
@@ -7,6 +7,8 @@ import { LegalLinks } from "@widgets/legal-links";
 
 export function RegisterPage() {
   const [sent, setSent] = useState(false);
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const next = typeof search.next === "string" ? search.next : undefined;
 
   return (
     <AuthFrame title="Регистрация">
@@ -19,7 +21,7 @@ export function RegisterPage() {
       )}
       <p className="mt-6 text-sm text-stone-600">
         Уже есть аккаунт?{" "}
-        <Link to="/login" className="font-medium text-stone-950 underline">
+        <Link to="/login" search={{ next }} className="font-medium text-stone-950 underline">
           Войти
         </Link>
       </p>

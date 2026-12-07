@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Clapperboard, Gauge, LayoutGrid, PanelLeftClose, PanelLeftOpen, ShieldAlert, Users } from "lucide-react";
+import { Clapperboard, Gauge, LayoutGrid, PanelLeftClose, PanelLeftOpen, ShieldAlert, ShoppingBag, Users } from "lucide-react";
 
 import { canManageUsers, useSessionStore } from "@entities/session";
 import { cn } from "@shared/lib/cn";
@@ -87,6 +87,17 @@ export function Sidebar({
         >
           <LayoutGrid size={16} className="shrink-0" />
           {collapsed ? <span className="sr-only">Игры</span> : "Игры"}
+        </Link>
+        <Link
+          to="/library"
+          onClick={onNavigate}
+          title={collapsed ? "Мои покупки" : undefined}
+          className={linkClass}
+          activeProps={{ className: navLinkActiveClass }}
+          inactiveProps={{ className: navLinkInactiveClass }}
+        >
+          <ShoppingBag size={16} className="shrink-0" />
+          {collapsed ? <span className="sr-only">Мои покупки</span> : "Мои покупки"}
         </Link>
         {canManageUsers(role) ? (
           <Link
